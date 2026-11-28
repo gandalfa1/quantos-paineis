@@ -104,6 +104,14 @@ AS FONTES (todas do Portal de Dados Abertos da ANEEL)
      motor usa esse teto no "pior caso" do longo prazo). Mesma definicao do
      artigo (d) (REN 1.000/2021, art. 655-I, par. 1o, II, b: "tarifas TUSD e
      TE aplicaveis ao SCEE"). Valores SEM impostos, como o Fio B.
+ (a3) FASE 4, item 9 opcao B (28/11/2026): TARIFA CHEIA - TUSD + TE (totais)
+     da tarifa residencial B1 convencional SEM o detalhe SCEE (detalhe "Nao se
+     aplica": a tarifa de quem nao tem geracao), da mesma distribuidora,
+     vigente hoje. E a referencia do aviso de conta fora do comum pela
+     distribuidora (a conta, com impostos, costuma dar de 1,0 a 1,7 vez esta
+     tarifa). Fica em branco quando falta uma das partes. Valores SEM impostos.
+     Usa a mesma vigencia do Fio B quando a ANEEL publica as duas juntas; se
+     nao, a vigente de inicio mais recente.
 
  LICENCA: os TRES conjuntos, (a), (b) e (c), sao publicados sob a Open Data
  Commons Open Database License (ODbL) 1.0, a mesma do OpenStreetMap
@@ -175,6 +183,9 @@ FILTRO_FIO_B = {
 }
 # FASE 4, N2 (04/11/2026): totais do detalhe SCEE que somam a cobranca maxima
 COMPONENTES_COBRANCA_MAXIMA = ("TUSD", "TE")
+# FASE 4, item 9 opcao B (28/11/2026): detalhe da tarifa de quem NAO tem
+# geracao (a tarifa cheia). Mesmos componentes TUSD e TE.
+DETALHE_TARIFA_CHEIA = "Não se aplica"
 COLUNAS_FIO_B = ["SigNomeAgente", "NumCPFCNPJ", "VlrComponenteTarifario",
                  "DatInicioVigencia", "DatFimVigencia", "DscResolucaoHomologatoria",
                  "DscComponenteTarifario", "DscSubGrupoTarifario",
@@ -318,9 +329,14 @@ def ler_texto(caminho):
     raise RuntimeError(f"nao consegui ler {os.path.basename(caminho)}")
 
 
-def ler_parquet(caminho, colunas):
+def ler_parquet(caminho, colunas, filtros=None):
     """Le um .parquet e devolve uma lista de dicionarios, so com as colunas
-    pedidas. Usa pyarrow, que nao vem com o Python - ver o cabecalho."""
+    pedidas. Usa pyarrow, que nao vem com o Python - ver o cabecalho.
+
+    filtros (28/11/2026): {coluna: valor} aplicado DENTRO do pyarrow, antes de
+    virar lista do Python. O resultado e o mesmo (quem chama filtra de novo),
+    mas a memoria cai muito: o arquivo de 2025 inteiro como lista nao cabia
+    num computador de 8 GB (o do GitHub tem 16 GB)."""
     try:
         import pyarrow.parquet as pq
     except ImportError:
@@ -329,6 +345,10 @@ def ler_parquet(caminho, colunas):
               "Nada foi gravado.")
         raise SystemExit(1)
     tabela = pq.read_table(caminho, columns=colunas)
+    if filtros:
+        import pyarrow.compute as pc
+        for coluna, valor in filtros.items():
+            tabela = tabela.filter(pc.equal(tabela[coluna].cast("string"), valor))
     return tabela.to_pylist()
 
 
@@ -349,6 +369,39 @@ def _numero(valor):
     return float(str(valor).replace(",", "."))
 
 
+# FASE 4 (28/11/2026) - A ANEEL BLOQUEIA OS SERVIDORES DO GITHUB. Desde as
+# execucoes de 16/11 a tarefa automatica nao consegue nem abrir a conexao com
+# dadosabertos.aneel.gov.br (ConnectTimeout nas 4 tentativas, 5 vezes seguidas;
+# a ultima que deu certo foi a de 12/11), enquanto o portal responde normalmente
+# de um computador no Brasil (conferido em 28/11, no mesmo minuto). Para nao
+# ficar sem atualizar, os arquivos das tarifas podem ser baixados por uma
+# pessoa (sao dois: componentes-tarifarias-AAAA.parquet do ano passado e deste
+# ano) e o programa roda com --tarifas-locais <pasta>. Nesse modo ele NAO fala
+# com a ANEEL: usa os dois .parquet mais recentes da pasta e mantem o mapa de
+# municipios que ja esta gravado (ele muda raramente; os arquivos dele sao bem
+# maiores). As travas e a conferencia continuam as mesmas.
+PASTA_TARIFAS_LOCAIS = None
+
+
+def _recursos_locais():
+    nomes = sorted(n for n in os.listdir(PASTA_TARIFAS_LOCAIS)
+                   if n.startswith("componentes-tarifarias-") and n.endswith(".parquet"))
+    if len(nomes) < 2:
+        raise RuntimeError("--tarifas-locais: a pasta precisa ter os dois arquivos "
+                           "componentes-tarifarias-AAAA.parquet mais recentes")
+    for nome in nomes[-2:]:
+        print(f"    {nome}: arquivo local "
+              f"({os.path.getsize(os.path.join(PASTA_TARIFAS_LOCAIS, nome))/1048576:.1f} MB)")
+    return [{"format": "PARQUET", "name": n, "url": os.path.join(PASTA_TARIFAS_LOCAIS, n)}
+            for n in nomes[-2:]]
+
+
+def ler_mapa_gravado():
+    """O mapa municipio -> distribuidoras que ja esta no repositorio."""
+    with open(ARQUIVO_MAPA, encoding="utf-8") as f:
+        return json.load(f)["municipios"]
+
+
 def buscar_fio_b(hoje):
     """
     Devolve {cnpj: {...}} com o Fio B vigente hoje de cada distribuidora.
@@ -358,8 +411,11 @@ def buscar_fio_b(hoje):
     INICIO DE VIGENCIA MAIS RECENTE.
     """
     print("  Fio B (Componentes Tarifarias)...")
-    recursos = [r for r in recursos_do_conjunto(CONJUNTO_TARIFAS)
-                if r.get("format", "").upper() == "PARQUET"]
+    if PASTA_TARIFAS_LOCAIS:
+        recursos = _recursos_locais()
+    else:
+        recursos = [r for r in recursos_do_conjunto(CONJUNTO_TARIFAS)
+                    if r.get("format", "").upper() == "PARQUET"]
     recursos = sorted(recursos, key=lambda r: r["name"])[-2:]
     if len(recursos) < 2:
         raise RuntimeError("nao achei os arquivos .parquet das componentes "
@@ -367,18 +423,30 @@ def buscar_fio_b(hoje):
 
     vigentes = {}
     partes_cobranca = {}   # (cnpj, inicio) -> {"TUSD": R$/kWh, "TE": R$/kWh}
+    partes_cheia = {}      # idem, detalhe "Nao se aplica" (item 9 opcao B)
     filtro_sem_componente = {k: v for k, v in FILTRO_FIO_B.items()
                              if k != "DscComponenteTarifario"}
+    filtro_sem_detalhe = {k: v for k, v in filtro_sem_componente.items()
+                          if k != "DscDetalheConsumidor"}
     for recurso in recursos:
-        caminho = baixar_arquivo(recurso["url"], recurso["name"])
-        for reg in ler_parquet(caminho, COLUNAS_FIO_B):
+        caminho = (recurso["url"] if PASTA_TARIFAS_LOCAIS
+                   else baixar_arquivo(recurso["url"], recurso["name"]))
+        for reg in ler_parquet(caminho, COLUNAS_FIO_B, filtros=filtro_sem_detalhe):
             if any(str(reg.get(campo)) != valor
-                   for campo, valor in filtro_sem_componente.items()):
+                   for campo, valor in filtro_sem_detalhe.items()):
                 continue
             inicio, fim = _data(reg["DatInicioVigencia"]), _data(reg["DatFimVigencia"])
             if not (inicio <= hoje <= fim):
                 continue
             componente = str(reg.get("DscComponenteTarifario"))
+            detalhe = str(reg.get("DscDetalheConsumidor"))
+            if detalhe == DETALHE_TARIFA_CHEIA:
+                if componente in COMPONENTES_COBRANCA_MAXIMA:
+                    partes_cheia.setdefault((_cnpj(reg["NumCPFCNPJ"]), inicio), {})[
+                        componente] = _numero(reg["VlrComponenteTarifario"]) / 1000.0
+                continue
+            if detalhe != FILTRO_FIO_B["DscDetalheConsumidor"]:
+                continue
             if componente in COMPONENTES_COBRANCA_MAXIMA:
                 partes_cobranca.setdefault((_cnpj(reg["NumCPFCNPJ"]), inicio), {})[
                     componente] = _numero(reg["VlrComponenteTarifario"]) / 1000.0
@@ -429,6 +497,30 @@ def buscar_fio_b(hoje):
     if sem_cobranca:
         print("    Sem cobranca maxima (TUSD + TE do SCEE) coerente, deixada em branco: "
               + ", ".join(sorted(sem_cobranca)))
+    # FASE 4, item 9 opcao B (28/11/2026): tarifa cheia (TUSD + TE, detalhe
+    # "Nao se aplica"). Mesma vigencia do Fio B quando existe; senao, a vigente
+    # de inicio mais recente com as duas partes. Em branco quando nao ha, ou
+    # quando a soma nao passa do proprio Fio B (incoerente).
+    sem_cheia = []
+    for chave, dados in vigentes.items():
+        candidatas = [(ini, p) for (c, ini), p in partes_cheia.items()
+                      if c == chave and all(x in p for x in COMPONENTES_COBRANCA_MAXIMA)]
+        mesma = [p for ini, p in candidatas if ini == dados["inicio_vigencia"]]
+        if mesma:
+            partes = mesma[0]
+        elif candidatas:
+            partes = max(candidatas, key=lambda x: x[0])[1]
+        else:
+            partes = None
+        total = partes["TUSD"] + partes["TE"] if partes else None
+        if total is not None and not total > dados["fio_b"]:
+            total = None
+        dados["tarifa_cheia"] = total
+        if total is None and dados["fio_b"] > 0:
+            sem_cheia.append(dados["distribuidora"])
+    if sem_cheia:
+        print("    Sem tarifa cheia (TUSD + TE, detalhe 'Nao se aplica') coerente, "
+              "deixada em branco: " + ", ".join(sorted(sem_cheia)))
     ignoradas = sorted(d["distribuidora"] for d in vigentes.values() if not d["fio_b"] > 0)
     if ignoradas:
         print("    Fio B zero ou negativo na ANEEL, deixado de fora do arquivo "
@@ -604,16 +696,20 @@ def texto_fio_b(fio_b):
     # FASE 4, N2 (04/11/2026): coluna nova no FIM, cobranca_maxima_reais_por_kwh
     # (em branco quando nao ha valor coerente). Quem le por nome de coluna
     # (o motor e a conferencia) nao muda.
+    # FASE 4, item 9 opcao B (28/11/2026): mais uma no FIM,
+    # tarifa_cheia_reais_por_kwh, com a mesma regra.
     escritor.writerow(["distribuidora", "cnpj", "fio_b_reais_por_kwh",
                        "inicio_vigencia", "fim_vigencia", "resolucao_homologatoria",
-                       "cobranca_maxima_reais_por_kwh"])
+                       "cobranca_maxima_reais_por_kwh", "tarifa_cheia_reais_por_kwh"])
     for dados in sorted(fio_b.values(), key=lambda d: d["distribuidora"]):
         maxima = dados.get("cobranca_maxima")
+        cheia = dados.get("tarifa_cheia")
         escritor.writerow([dados["distribuidora"], dados["cnpj"],
                            repr(dados["fio_b"]).replace(".", ","),
                            dados["inicio_vigencia"], dados["fim_vigencia"],
                            dados["resolucao"].replace(";", ","),
-                           "" if maxima is None else repr(maxima).replace(".", ",")])
+                           "" if maxima is None else repr(maxima).replace(".", ","),
+                           "" if cheia is None else repr(cheia).replace(".", ",")])
     return "\ufeff" + saida.getvalue()
 
 
@@ -672,7 +768,13 @@ def main():
         description="Atualiza os dados da ANEEL que a plataforma usa.")
     analisador.add_argument("--conferir", action="store_true",
                             help="so confere e mostra o que mudaria, sem gravar nada")
+    analisador.add_argument("--tarifas-locais", metavar="PASTA",
+                            help="usa os .parquet das tarifas baixados nesta pasta, "
+                                 "sem falar com a ANEEL, e mantem o mapa gravado "
+                                 "(ver o comentario de 28/11/2026)")
     argumentos = analisador.parse_args()
+    global PASTA_TARIFAS_LOCAIS
+    PASTA_TARIFAS_LOCAIS = argumentos.tarifas_locais
 
     hoje = date.today().isoformat()
     print(f"Atualizacao dos dados da ANEEL - {hoje}")
@@ -681,8 +783,13 @@ def main():
     fio_b = buscar_fio_b(hoje)
     print(f"  -> {len(fio_b)} distribuidoras com Fio B vigente hoje\n")
 
-    mapa = buscar_mapa_municipios()
-    print(f"  -> {len(mapa)} municipios mapeados\n")
+    if PASTA_TARIFAS_LOCAIS:
+        mapa = ler_mapa_gravado()
+        print(f"  -> mapa de municipios MANTIDO (o que ja estava gravado): "
+              f"{len(mapa)} municipios\n")
+    else:
+        mapa = buscar_mapa_municipios()
+        print(f"  -> {len(mapa)} municipios mapeados\n")
 
     municipios_conhecidos = [str(m["ibge"]) for m in _ler_municipios()]
     capitais = _distribuidora_de_cada_capital(mapa, fio_b)
