@@ -329,9 +329,14 @@ def ler_texto(caminho):
     raise RuntimeError(f"nao consegui ler {os.path.basename(caminho)}")
 
 
-def ler_parquet(caminho, colunas):
+def ler_parquet(caminho, colunas, filtros=None):
     """Le um .parquet e devolve uma lista de dicionarios, so com as colunas
-    pedidas. Usa pyarrow, que nao vem com o Python - ver o cabecalho."""
+    pedidas. Usa pyarrow, que nao vem com o Python - ver o cabecalho.
+
+    filtros (28/11/2026): {coluna: valor} aplicado DENTRO do pyarrow, antes de
+    virar lista do Python. O resultado e o mesmo (quem chama filtra de novo),
+    mas a memoria cai muito: o arquivo de 2025 inteiro como lista nao cabia
+    num computador de 8 GB (o do GitHub tem 16 GB)."""
     try:
         import pyarrow.parquet as pq
     except ImportError:
@@ -340,6 +345,10 @@ def ler_parquet(caminho, colunas):
               "Nada foi gravado.")
         raise SystemExit(1)
     tabela = pq.read_table(caminho, columns=colunas)
+    if filtros:
+        import pyarrow.compute as pc
+        for coluna, valor in filtros.items():
+            tabela = tabela.filter(pc.equal(tabela[coluna].cast("string"), valor))
     return tabela.to_pylist()
 
 
@@ -360,6 +369,39 @@ def _numero(valor):
     return float(str(valor).replace(",", "."))
 
 
+# FASE 4 (28/11/2026) - A ANEEL BLOQUEIA OS SERVIDORES DO GITHUB. Desde as
+# execucoes de 16/11 a tarefa automatica nao consegue nem abrir a conexao com
+# dadosabertos.aneel.gov.br (ConnectTimeout nas 4 tentativas, 5 vezes seguidas;
+# a ultima que deu certo foi a de 12/11), enquanto o portal responde normalmente
+# de um computador no Brasil (conferido em 28/11, no mesmo minuto). Para nao
+# ficar sem atualizar, os arquivos das tarifas podem ser baixados por uma
+# pessoa (sao dois: componentes-tarifarias-AAAA.parquet do ano passado e deste
+# ano) e o programa roda com --tarifas-locais <pasta>. Nesse modo ele NAO fala
+# com a ANEEL: usa os dois .parquet mais recentes da pasta e mantem o mapa de
+# municipios que ja esta gravado (ele muda raramente; os arquivos dele sao bem
+# maiores). As travas e a conferencia continuam as mesmas.
+PASTA_TARIFAS_LOCAIS = None
+
+
+def _recursos_locais():
+    nomes = sorted(n for n in os.listdir(PASTA_TARIFAS_LOCAIS)
+                   if n.startswith("componentes-tarifarias-") and n.endswith(".parquet"))
+    if len(nomes) < 2:
+        raise RuntimeError("--tarifas-locais: a pasta precisa ter os dois arquivos "
+                           "componentes-tarifarias-AAAA.parquet mais recentes")
+    for nome in nomes[-2:]:
+        print(f"    {nome}: arquivo local "
+              f"({os.path.getsize(os.path.join(PASTA_TARIFAS_LOCAIS, nome))/1048576:.1f} MB)")
+    return [{"format": "PARQUET", "name": n, "url": os.path.join(PASTA_TARIFAS_LOCAIS, n)}
+            for n in nomes[-2:]]
+
+
+def ler_mapa_gravado():
+    """O mapa municipio -> distribuidoras que ja esta no repositorio."""
+    with open(ARQUIVO_MAPA, encoding="utf-8") as f:
+        return json.load(f)["municipios"]
+
+
 def buscar_fio_b(hoje):
     """
     Devolve {cnpj: {...}} com o Fio B vigente hoje de cada distribuidora.
@@ -369,8 +411,11 @@ def buscar_fio_b(hoje):
     INICIO DE VIGENCIA MAIS RECENTE.
     """
     print("  Fio B (Componentes Tarifarias)...")
-    recursos = [r for r in recursos_do_conjunto(CONJUNTO_TARIFAS)
-                if r.get("format", "").upper() == "PARQUET"]
+    if PASTA_TARIFAS_LOCAIS:
+        recursos = _recursos_locais()
+    else:
+        recursos = [r for r in recursos_do_conjunto(CONJUNTO_TARIFAS)
+                    if r.get("format", "").upper() == "PARQUET"]
     recursos = sorted(recursos, key=lambda r: r["name"])[-2:]
     if len(recursos) < 2:
         raise RuntimeError("nao achei os arquivos .parquet das componentes "
@@ -384,8 +429,9 @@ def buscar_fio_b(hoje):
     filtro_sem_detalhe = {k: v for k, v in filtro_sem_componente.items()
                           if k != "DscDetalheConsumidor"}
     for recurso in recursos:
-        caminho = baixar_arquivo(recurso["url"], recurso["name"])
-        for reg in ler_parquet(caminho, COLUNAS_FIO_B):
+        caminho = (recurso["url"] if PASTA_TARIFAS_LOCAIS
+                   else baixar_arquivo(recurso["url"], recurso["name"]))
+        for reg in ler_parquet(caminho, COLUNAS_FIO_B, filtros=filtro_sem_detalhe):
             if any(str(reg.get(campo)) != valor
                    for campo, valor in filtro_sem_detalhe.items()):
                 continue
@@ -722,7 +768,13 @@ def main():
         description="Atualiza os dados da ANEEL que a plataforma usa.")
     analisador.add_argument("--conferir", action="store_true",
                             help="so confere e mostra o que mudaria, sem gravar nada")
+    analisador.add_argument("--tarifas-locais", metavar="PASTA",
+                            help="usa os .parquet das tarifas baixados nesta pasta, "
+                                 "sem falar com a ANEEL, e mantem o mapa gravado "
+                                 "(ver o comentario de 28/11/2026)")
     argumentos = analisador.parse_args()
+    global PASTA_TARIFAS_LOCAIS
+    PASTA_TARIFAS_LOCAIS = argumentos.tarifas_locais
 
     hoje = date.today().isoformat()
     print(f"Atualizacao dos dados da ANEEL - {hoje}")
@@ -731,8 +783,13 @@ def main():
     fio_b = buscar_fio_b(hoje)
     print(f"  -> {len(fio_b)} distribuidoras com Fio B vigente hoje\n")
 
-    mapa = buscar_mapa_municipios()
-    print(f"  -> {len(mapa)} municipios mapeados\n")
+    if PASTA_TARIFAS_LOCAIS:
+        mapa = ler_mapa_gravado()
+        print(f"  -> mapa de municipios MANTIDO (o que ja estava gravado): "
+              f"{len(mapa)} municipios\n")
+    else:
+        mapa = buscar_mapa_municipios()
+        print(f"  -> {len(mapa)} municipios mapeados\n")
 
     municipios_conhecidos = [str(m["ibge"]) for m in _ler_municipios()]
     capitais = _distribuidora_de_cada_capital(mapa, fio_b)
