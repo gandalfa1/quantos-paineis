@@ -104,6 +104,14 @@ AS FONTES (todas do Portal de Dados Abertos da ANEEL)
      motor usa esse teto no "pior caso" do longo prazo). Mesma definicao do
      artigo (d) (REN 1.000/2021, art. 655-I, par. 1o, II, b: "tarifas TUSD e
      TE aplicaveis ao SCEE"). Valores SEM impostos, como o Fio B.
+ (a3) FASE 4, item 9 opcao B (28/11/2026): TARIFA CHEIA - TUSD + TE (totais)
+     da tarifa residencial B1 convencional SEM o detalhe SCEE (detalhe "Nao se
+     aplica": a tarifa de quem nao tem geracao), da mesma distribuidora,
+     vigente hoje. E a referencia do aviso de conta fora do comum pela
+     distribuidora (a conta, com impostos, costuma dar de 1,0 a 1,7 vez esta
+     tarifa). Fica em branco quando falta uma das partes. Valores SEM impostos.
+     Usa a mesma vigencia do Fio B quando a ANEEL publica as duas juntas; se
+     nao, a vigente de inicio mais recente.
 
  LICENCA: os TRES conjuntos, (a), (b) e (c), sao publicados sob a Open Data
  Commons Open Database License (ODbL) 1.0, a mesma do OpenStreetMap
@@ -175,6 +183,9 @@ FILTRO_FIO_B = {
 }
 # FASE 4, N2 (04/11/2026): totais do detalhe SCEE que somam a cobranca maxima
 COMPONENTES_COBRANCA_MAXIMA = ("TUSD", "TE")
+# FASE 4, item 9 opcao B (28/11/2026): detalhe da tarifa de quem NAO tem
+# geracao (a tarifa cheia). Mesmos componentes TUSD e TE.
+DETALHE_TARIFA_CHEIA = "Não se aplica"
 COLUNAS_FIO_B = ["SigNomeAgente", "NumCPFCNPJ", "VlrComponenteTarifario",
                  "DatInicioVigencia", "DatFimVigencia", "DscResolucaoHomologatoria",
                  "DscComponenteTarifario", "DscSubGrupoTarifario",
@@ -367,18 +378,29 @@ def buscar_fio_b(hoje):
 
     vigentes = {}
     partes_cobranca = {}   # (cnpj, inicio) -> {"TUSD": R$/kWh, "TE": R$/kWh}
+    partes_cheia = {}      # idem, detalhe "Nao se aplica" (item 9 opcao B)
     filtro_sem_componente = {k: v for k, v in FILTRO_FIO_B.items()
                              if k != "DscComponenteTarifario"}
+    filtro_sem_detalhe = {k: v for k, v in filtro_sem_componente.items()
+                          if k != "DscDetalheConsumidor"}
     for recurso in recursos:
         caminho = baixar_arquivo(recurso["url"], recurso["name"])
         for reg in ler_parquet(caminho, COLUNAS_FIO_B):
             if any(str(reg.get(campo)) != valor
-                   for campo, valor in filtro_sem_componente.items()):
+                   for campo, valor in filtro_sem_detalhe.items()):
                 continue
             inicio, fim = _data(reg["DatInicioVigencia"]), _data(reg["DatFimVigencia"])
             if not (inicio <= hoje <= fim):
                 continue
             componente = str(reg.get("DscComponenteTarifario"))
+            detalhe = str(reg.get("DscDetalheConsumidor"))
+            if detalhe == DETALHE_TARIFA_CHEIA:
+                if componente in COMPONENTES_COBRANCA_MAXIMA:
+                    partes_cheia.setdefault((_cnpj(reg["NumCPFCNPJ"]), inicio), {})[
+                        componente] = _numero(reg["VlrComponenteTarifario"]) / 1000.0
+                continue
+            if detalhe != FILTRO_FIO_B["DscDetalheConsumidor"]:
+                continue
             if componente in COMPONENTES_COBRANCA_MAXIMA:
                 partes_cobranca.setdefault((_cnpj(reg["NumCPFCNPJ"]), inicio), {})[
                     componente] = _numero(reg["VlrComponenteTarifario"]) / 1000.0
@@ -429,6 +451,30 @@ def buscar_fio_b(hoje):
     if sem_cobranca:
         print("    Sem cobranca maxima (TUSD + TE do SCEE) coerente, deixada em branco: "
               + ", ".join(sorted(sem_cobranca)))
+    # FASE 4, item 9 opcao B (28/11/2026): tarifa cheia (TUSD + TE, detalhe
+    # "Nao se aplica"). Mesma vigencia do Fio B quando existe; senao, a vigente
+    # de inicio mais recente com as duas partes. Em branco quando nao ha, ou
+    # quando a soma nao passa do proprio Fio B (incoerente).
+    sem_cheia = []
+    for chave, dados in vigentes.items():
+        candidatas = [(ini, p) for (c, ini), p in partes_cheia.items()
+                      if c == chave and all(x in p for x in COMPONENTES_COBRANCA_MAXIMA)]
+        mesma = [p for ini, p in candidatas if ini == dados["inicio_vigencia"]]
+        if mesma:
+            partes = mesma[0]
+        elif candidatas:
+            partes = max(candidatas, key=lambda x: x[0])[1]
+        else:
+            partes = None
+        total = partes["TUSD"] + partes["TE"] if partes else None
+        if total is not None and not total > dados["fio_b"]:
+            total = None
+        dados["tarifa_cheia"] = total
+        if total is None and dados["fio_b"] > 0:
+            sem_cheia.append(dados["distribuidora"])
+    if sem_cheia:
+        print("    Sem tarifa cheia (TUSD + TE, detalhe 'Nao se aplica') coerente, "
+              "deixada em branco: " + ", ".join(sorted(sem_cheia)))
     ignoradas = sorted(d["distribuidora"] for d in vigentes.values() if not d["fio_b"] > 0)
     if ignoradas:
         print("    Fio B zero ou negativo na ANEEL, deixado de fora do arquivo "
@@ -604,16 +650,20 @@ def texto_fio_b(fio_b):
     # FASE 4, N2 (04/11/2026): coluna nova no FIM, cobranca_maxima_reais_por_kwh
     # (em branco quando nao ha valor coerente). Quem le por nome de coluna
     # (o motor e a conferencia) nao muda.
+    # FASE 4, item 9 opcao B (28/11/2026): mais uma no FIM,
+    # tarifa_cheia_reais_por_kwh, com a mesma regra.
     escritor.writerow(["distribuidora", "cnpj", "fio_b_reais_por_kwh",
                        "inicio_vigencia", "fim_vigencia", "resolucao_homologatoria",
-                       "cobranca_maxima_reais_por_kwh"])
+                       "cobranca_maxima_reais_por_kwh", "tarifa_cheia_reais_por_kwh"])
     for dados in sorted(fio_b.values(), key=lambda d: d["distribuidora"]):
         maxima = dados.get("cobranca_maxima")
+        cheia = dados.get("tarifa_cheia")
         escritor.writerow([dados["distribuidora"], dados["cnpj"],
                            repr(dados["fio_b"]).replace(".", ","),
                            dados["inicio_vigencia"], dados["fim_vigencia"],
                            dados["resolucao"].replace(";", ","),
-                           "" if maxima is None else repr(maxima).replace(".", ",")])
+                           "" if maxima is None else repr(maxima).replace(".", ","),
+                           "" if cheia is None else repr(cheia).replace(".", ",")])
     return "\ufeff" + saida.getvalue()
 
 
