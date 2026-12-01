@@ -680,6 +680,16 @@ def _carregar_fio_b_por_distribuidora():
                 except ValueError:
                     maxima = None
                 COBRANCA_MAXIMA_POR_DISTRIBUIDORA[cnpj] = maxima
+                # FASE 4, item 9 opcao B (01/12/2026): tarifa cheia (TUSD + TE
+                # sem o SCEE, sem impostos), coluna opcional; em branco ou
+                # torta = None. So serve ao aviso de conta fora do comum.
+                try:
+                    cheia = float(str(linha.get("tarifa_cheia_reais_por_kwh")
+                                      or "").replace(",", "."))
+                    cheia = cheia if cheia > valor else None
+                except ValueError:
+                    cheia = None
+                TARIFA_CHEIA_POR_DISTRIBUIDORA[cnpj] = cheia
                 tabela[cnpj] = {
                     "cnpj": cnpj,
                     "distribuidora": str(linha.get("distribuidora") or "").strip(),
@@ -710,6 +720,7 @@ def _carregar_mapa_distribuidoras():
         return {}
 
 
+TARIFA_CHEIA_POR_DISTRIBUIDORA = {}
 FIO_B_POR_DISTRIBUIDORA = _carregar_fio_b_por_distribuidora()
 DISTRIBUIDORAS_POR_MUNICIPIO = _carregar_mapa_distribuidoras()
 # True quando os dois arquivos vieram utilizaveis; False = motor na tabela
@@ -836,6 +847,53 @@ def cobranca_maxima_pos_2029(referencia_fio_b):
     if fio_b and fio_b > 0 and RAZAO_COBRANCA_MAXIMA_MEDIANA:
         return fio_b * RAZAO_COBRANCA_MAXIMA_MEDIANA, True
     return None, None
+
+
+# ---------------------------------------------------------------------
+# FASE 4, item 9 opcao B (01/12/2026) - CONTA FORA DO COMUM PELA DISTRIBUIDORA
+# ---------------------------------------------------------------------
+# A tarifa que sai da conta (valor / consumo, com impostos e bandeira) e
+# comparada com a TARIFA CHEIA da distribuidora (TUSD + TE sem impostos, dados
+# abertos da ANEEL). Medido em 28/11/2026 (claude/item9b/registro_item9b_28-11.txt,
+# 101 distribuidoras, ICMS de cada estado, PIS/Cofins 2-9%, bandeiras): numa
+# conta CERTA a razao fica entre 1,02 e 1,63. Fora de 0,85 a 1,9 quase sempre
+# e numero digitado errado (chute R$ 250 em 100 kWh: 97% avisados; R$ e kWh
+# trocados: 25%; conta certa: 0%). So AVISA - nao muda nenhuma conta.
+# Cidade com mais de uma distribuidora e a pessoa sem escolher: vale a faixa de
+# todas (abaixo da menor x 0,85 ou acima da maior x 1,9). Sem tarifa cheia de
+# alguma delas, ou Fio B do estado (plano B): None, e a tela usa o aviso
+# nacional de sempre (R$ 0,50 / R$ 3,00).
+RAZAO_TARIFA_CONTA_MIN = 0.85
+RAZAO_TARIFA_CONTA_MAX = 1.9
+
+
+def tarifa_cheia_de_referencia(referencia_fio_b):
+    """Devolve {"minima", "maxima", "distribuidoras"} (R$/kWh, sem impostos)
+    das distribuidoras que valem para o aviso, ou None (ver o bloco acima)."""
+    ref = referencia_fio_b or {}
+    origem = ref.get("origem")
+    if origem in ("informada", "unica") and ref.get("cnpj"):
+        cnpjs = [ref["cnpj"]]
+    elif origem == "maior":
+        cnpjs = [d["cnpj"] for d in ref.get("opcoes") or []]
+    else:
+        return None
+    valores = [TARIFA_CHEIA_POR_DISTRIBUIDORA.get(c) for c in cnpjs]
+    if not cnpjs or any(v is None for v in valores):
+        return None
+    nomes = [FIO_B_POR_DISTRIBUIDORA[c]["distribuidora"] for c in cnpjs]
+    return {"minima": min(valores), "maxima": max(valores), "distribuidoras": nomes}
+
+
+def aviso_tarifa_da_conta(tarifa_da_conta, referencia_cheia):
+    """"alta", "baixa" ou None (dentro da faixa, ou sem referencia)."""
+    if not referencia_cheia or not tarifa_da_conta:
+        return None
+    if tarifa_da_conta > RAZAO_TARIFA_CONTA_MAX * referencia_cheia["maxima"]:
+        return "alta"
+    if tarifa_da_conta < RAZAO_TARIFA_CONTA_MIN * referencia_cheia["minima"]:
+        return "baixa"
+    return None
 
 
 # ---------------------------------------------------------------------
