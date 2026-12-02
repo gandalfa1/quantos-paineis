@@ -87,6 +87,8 @@ from calculo import (
     TROCA_INVERSOR_MES,
     FONTE_PREMISSAS_EPE,
     cobranca_maxima_pos_2029,
+    tarifa_cheia_de_referencia,
+    aviso_tarifa_da_conta,
     indicadores_longo_prazo,
     POUPANCA_REAL_ANUAL,
     POUPANCA_PERIODO,
@@ -1418,6 +1420,11 @@ def _simular_uma_vez(cidade, consumo_medio_kwh, valor_fatura_reais,
         "fio_b_cnpj": referencia_fio_b.get("cnpj"),
         "fio_b_opcoes_do_municipio": referencia_fio_b.get("opcoes") or [],
         "fio_b_tabela_de_arquivo": referencia_fio_b.get("tabela_de_arquivo", False),
+        # FASE 4, item 9 opcao B (01/12/2026): so para o aviso de conta fora do
+        # comum (nenhuma conta usa). None = a tela usa o aviso nacional.
+        "tarifa_cheia_referencia": tarifa_cheia_de_referencia(referencia_fio_b),
+        "aviso_tarifa_conta": aviso_tarifa_da_conta(
+            tarifa, tarifa_cheia_de_referencia(referencia_fio_b)),
         "ano_referencia_fio_b": ano_fio_b,
         # --- novos campos da correcao T7 (custo de disponibilidade) ---
         # tipo_ligacao vem None quando o piso foi informado na mao.

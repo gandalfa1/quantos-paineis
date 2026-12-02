@@ -240,10 +240,29 @@
         COMUM. Mesmos limites da regra 5 do formulario (index.html, com a fonte): conta
         certa sai entre ~R$ 0,75 e ~R$ 2,49 por kWh; acima de R$ 3 ou abaixo de R$ 0,50,
         quase sempre e numero digitado errado - e entao economia e retorno desta pagina
-        nao valem. So avisa. Textos curtos, para o leigo (pedido da aluna, 04/11). -#}
+        nao valem. So avisa. Textos curtos, para o leigo (pedido da aluna, 04/11).
+        FASE 4, item 9 opcao B (01/12/2026): quando o motor tem a tarifa cheia da(s)
+        distribuidora(s) (resultado.tarifa_cheia_referencia), o aviso compara com ela
+        (calculo.aviso_tarifa_da_conta, faixa 0,85 a 1,9); senao, o nacional abaixo. -#}
     {%- set TARIFA_FORA_DO_COMUM = 3.0 %}
     {%- set TARIFA_BAIXA_DEMAIS = 0.5 %}
-    {%- if resultado.tarifa_calculada > TARIFA_FORA_DO_COMUM %}
+    {%- set ref_cheia = resultado.tarifa_cheia_referencia %}
+    {%- if ref_cheia %}
+    {%- if ref_cheia.distribuidoras | length == 1 %}
+    {%- set quem_cobra = "a " ~ ref_cheia.distribuidoras[0] ~ " cobra (cerca de R$ " ~ br(ref_cheia.maxima) ~ " sem impostos)" %}
+    {%- else %}
+    {%- set quem_cobra = "as distribuidoras da sua cidade cobram (de R$ " ~ br(ref_cheia.minima) ~ " a R$ " ~ br(ref_cheia.maxima) ~ " sem impostos)" %}
+    {%- endif %}
+    {%- if resultado.aviso_tarifa_conta == "alta" %}
+    <div class="aviso-destaque" id="aviso-tarifa-alta" style="margin-bottom: 20px;">
+        <p>⚠️ <strong>Confira sua conta:</strong> por ela, cada kWh custaria R$ {{ br(resultado.tarifa_calculada) }}, bem acima do que {{ quem_cobra }}. Confira o valor e o consumo.{% if not resultado.cobrancas_nao_energia_reais %} Se a conta tem iluminação pública, multa ou parcelamento, informe esse valor em “Cobranças da conta que não são energia”.{% endif %}</p>
+    </div>
+    {%- elif resultado.aviso_tarifa_conta == "baixa" %}
+    <div class="aviso-destaque" id="aviso-tarifa-baixa" style="margin-bottom: 20px;">
+        <p>⚠️ <strong>Confira sua conta:</strong> por ela, cada kWh custaria só R$ {{ br(resultado.tarifa_calculada) }}, menos do que {{ quem_cobra }}. Talvez falte um zero no valor ou sobre um no consumo. Se a sua conta tem tarifa social ou desconto, este resultado não vale para você.</p>
+    </div>
+    {%- endif %}
+    {%- elif resultado.tarifa_calculada > TARIFA_FORA_DO_COMUM %}
     <div class="aviso-destaque" id="aviso-tarifa-alta" style="margin-bottom: 20px;">
         <p>⚠️ <strong>Confira sua conta:</strong> por ela, cada kWh custaria R$ {{ br(resultado.tarifa_calculada) }}, caro demais. Talvez tenha um zero a mais no valor.{% if not resultado.cobrancas_nao_energia_reais %} Se a conta tiver multa ou parcelamento, informe esse valor em “Cobranças da conta que não são energia”.{% endif %}</p>
     </div>
