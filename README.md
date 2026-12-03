@@ -44,7 +44,7 @@ O repositório guarda duas versões, e cada uma tem um papel diferente.
 | `app.py`, `templates/`, `static/` | O site (Flask): o formulário, a tela de resultado e as páginas de explicação |
 | `armazenamento.py`, `contador.py` | O banco opcional: memória de municípios e de sol, e o contador de acessos |
 | `atualizar_dados_aneel.py` | Baixa os dados abertos da ANEEL e refaz os dois arquivos abaixo |
-| `fio_b_por_distribuidora.csv` | Fio B de cada distribuidora, com vigência e resolução da ANEEL |
+| `fio_b_por_distribuidora.csv` | Fio B de cada distribuidora, com vigência e resolução da ANEEL; também a tarifa sem impostos e a parte dela que é TUSD |
 | `static/distribuidoras_por_municipio.json` | A distribuidora de cada município |
 | `static/municipios.json` | A lista dos 5.571 municípios (origem em `static/municipios-LICENCA.txt`) |
 | `fio_b_aneel_vigente_22-09-2026.csv`, `fio_b_aneel_conferencia_01-10-2026.csv` | Retratos do Fio B usados no TCC e numa conferência |

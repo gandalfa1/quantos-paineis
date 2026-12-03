@@ -88,9 +88,11 @@ ARQUIVO_MUNICIPIOS = os.path.join(PASTA, "static", "municipios.json")
 CABECALHO_FIO_B = ["distribuidora", "cnpj", "fio_b_reais_por_kwh",
                    "inicio_vigencia", "fim_vigencia", "resolucao_homologatoria",
                    "cobranca_maxima_reais_por_kwh",   # coluna nova: fase 4, N2 (04/11/2026)
-                   "tarifa_cheia_reais_por_kwh"]      # coluna nova: fase 4, item 9 B (28/11/2026)
+                   "tarifa_cheia_reais_por_kwh",      # coluna nova: fase 4, item 9 B (28/11/2026)
+                   "parte_tusd"]                      # coluna nova: fase 4, item 31 (02/12/2026)
 # Colunas que podem mudar sem que seja reajuste do Fio B
-COLUNAS_INFORMATIVAS = ("cobranca_maxima_reais_por_kwh", "tarifa_cheia_reais_por_kwh")
+COLUNAS_INFORMATIVAS = ("cobranca_maxima_reais_por_kwh", "tarifa_cheia_reais_por_kwh",
+                        "parte_tusd")
 COBERTURA_MINIMA = 0.95   # o mesmo criterio da trava 2 do atualizar_dados_aneel.py
 
 # Os 5 casos de validacao contra o PVsyst (codigos IBGE da lista local)
@@ -186,6 +188,22 @@ def parte1(hoje):
                 falha(f"tarifa cheia ilegivel em {nome}: {cheia}")
         else:
             sem_cheia.append(nome)
+        # FASE 4, item 31 (02/12/2026): a parte TUSD da tarifa cheia fica em
+        # branco junto com ela; quando existe, e uma fracao entre 0 e 1 (a
+        # TUSD contem o Fio B, entao tambem passa de Fio B / tarifa cheia).
+        tusd = (linha.get("parte_tusd") or "").strip()
+        if bool(tusd) != bool(cheia):
+            falha(f"parte TUSD e tarifa cheia nao andam juntas em {nome}: "
+                  f"'{tusd}' x '{cheia}'")
+        elif tusd:
+            try:
+                v_tusd = float(tusd.replace(",", "."))
+                v_cheia = float(cheia.replace(",", "."))
+                if not (_valor(linha) / v_cheia < v_tusd < 1.0):
+                    falha(f"parte TUSD incoerente em {nome}: {v_tusd} "
+                          f"(Fio B {_valor(linha)}, tarifa cheia {v_cheia})")
+            except (ValueError, TypeError, ZeroDivisionError):
+                falha(f"parte TUSD ilegivel em {nome}: {tusd}")
         inicio, fim = linha.get("inicio_vigencia"), linha.get("fim_vigencia")
         if not (_data_valida(inicio) and _data_valida(fim)):
             falha(f"vigencia com data invalida em {nome}: {inicio} a {fim}")
@@ -305,7 +323,7 @@ def parte4(tabela, anterior_csv, anterior_json):
             mudancas[cnpj] = "mudou"
     so_maxima = mudancas.pop("_so_cobranca_maxima", 0)
     if so_maxima:
-        print(f"   cobranca maxima ou tarifa cheia nova/diferente (Fio B igual) em {so_maxima} distribuidoras")
+        print(f"   cobranca maxima, tarifa cheia ou parte TUSD nova/diferente (Fio B igual) em {so_maxima} distribuidoras")
     if not mudancas:
         print("   nenhuma distribuidora mudou")
     if anterior_json and os.path.exists(anterior_json):
