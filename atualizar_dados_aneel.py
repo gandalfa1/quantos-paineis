@@ -112,6 +112,11 @@ AS FONTES (todas do Portal de Dados Abertos da ANEEL)
      tarifa). Fica em branco quando falta uma das partes. Valores SEM impostos.
      Usa a mesma vigencia do Fio B quando a ANEEL publica as duas juntas; se
      nao, a vigente de inicio mais recente.
+ (a4) FASE 4, item 31 (02/12/2026): PARTE TUSD - TUSD / (TUSD + TE) das MESMAS
+     partes da tarifa cheia (a3). E a fracao da tarifa sobre a qual muitos
+     estados cobram ICMS mesmo na energia compensada (o Convenio ICMS 16/2015
+     isenta so a TE; ver claude/item31 no Project). Em branco quando a tarifa
+     cheia esta em branco.
 
  LICENCA: os TRES conjuntos, (a), (b) e (c), sao publicados sob a Open Data
  Commons Open Database License (ODbL) 1.0, a mesma do OpenStreetMap
@@ -516,6 +521,8 @@ def buscar_fio_b(hoje):
         if total is not None and not total > dados["fio_b"]:
             total = None
         dados["tarifa_cheia"] = total
+        # FASE 4, item 31 (02/12/2026): parte TUSD da tarifa cheia, das mesmas partes.
+        dados["parte_tusd"] = partes["TUSD"] / total if total is not None else None
         if total is None and dados["fio_b"] > 0:
             sem_cheia.append(dados["distribuidora"])
     if sem_cheia:
@@ -698,18 +705,23 @@ def texto_fio_b(fio_b):
     # (o motor e a conferencia) nao muda.
     # FASE 4, item 9 opcao B (28/11/2026): mais uma no FIM,
     # tarifa_cheia_reais_por_kwh, com a mesma regra.
+    # FASE 4, item 31 (02/12/2026): mais uma no FIM, parte_tusd (fracao de 0 a 1,
+    # TUSD / (TUSD + TE) da tarifa cheia), em branco junto com a tarifa cheia.
     escritor.writerow(["distribuidora", "cnpj", "fio_b_reais_por_kwh",
                        "inicio_vigencia", "fim_vigencia", "resolucao_homologatoria",
-                       "cobranca_maxima_reais_por_kwh", "tarifa_cheia_reais_por_kwh"])
+                       "cobranca_maxima_reais_por_kwh", "tarifa_cheia_reais_por_kwh",
+                       "parte_tusd"])
     for dados in sorted(fio_b.values(), key=lambda d: d["distribuidora"]):
         maxima = dados.get("cobranca_maxima")
         cheia = dados.get("tarifa_cheia")
+        tusd = dados.get("parte_tusd")
         escritor.writerow([dados["distribuidora"], dados["cnpj"],
                            repr(dados["fio_b"]).replace(".", ","),
                            dados["inicio_vigencia"], dados["fim_vigencia"],
                            dados["resolucao"].replace(";", ","),
                            "" if maxima is None else repr(maxima).replace(".", ","),
-                           "" if cheia is None else repr(cheia).replace(".", ",")])
+                           "" if cheia is None else repr(cheia).replace(".", ","),
+                           "" if tusd is None else repr(tusd).replace(".", ",")])
     return "\ufeff" + saida.getvalue()
 
 
