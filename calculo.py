@@ -690,6 +690,16 @@ def _carregar_fio_b_por_distribuidora():
                 except ValueError:
                     cheia = None
                 TARIFA_CHEIA_POR_DISTRIBUIDORA[cnpj] = cheia
+                # FASE 4, item 31 (03/12/2026): parte TUSD da tarifa cheia
+                # (TUSD / (TUSD + TE), sem impostos), coluna opcional; em
+                # branco ou fora de (0, 1) = None. So serve ao ICMS sobre a
+                # parte do uso da rede da energia compensada.
+                try:
+                    parte = float(str(linha.get("parte_tusd") or "").replace(",", "."))
+                    parte = parte if 0 < parte < 1 else None
+                except ValueError:
+                    parte = None
+                PARTE_TUSD_POR_DISTRIBUIDORA[cnpj] = parte
                 tabela[cnpj] = {
                     "cnpj": cnpj,
                     "distribuidora": str(linha.get("distribuidora") or "").strip(),
@@ -721,6 +731,7 @@ def _carregar_mapa_distribuidoras():
 
 
 TARIFA_CHEIA_POR_DISTRIBUIDORA = {}
+PARTE_TUSD_POR_DISTRIBUIDORA = {}
 FIO_B_POR_DISTRIBUIDORA = _carregar_fio_b_por_distribuidora()
 DISTRIBUIDORAS_POR_MUNICIPIO = _carregar_mapa_distribuidoras()
 # True quando os dois arquivos vieram utilizaveis; False = motor na tabela
@@ -894,6 +905,264 @@ def aviso_tarifa_da_conta(tarifa_da_conta, referencia_cheia):
     if tarifa_da_conta < RAZAO_TARIFA_CONTA_MIN * referencia_cheia["minima"]:
         return "baixa"
     return None
+
+
+# ---------------------------------------------------------------------
+# FASE 4, ITEM 31 (03/12/2026) - ICMS NA PARTE DO USO DA REDE (TUSD) DA
+# ENERGIA COMPENSADA
+# ---------------------------------------------------------------------
+# O QUE O MOTOR SUPUNHA ATE AQUI: cada kWh compensado devolve a tarifa da conta
+# INTEIRA, com todos os impostos, menos a parcela do Fio B (Equacao 7).
+# O QUE A FATURA REAL MOSTROU (Copel, GD II, Guaira-PR, out/2026, conferida em
+# 01/12/2026): o ICMS so e devolvido na parte de ENERGIA (TE) do kWh
+# compensado; na parte do USO DA REDE (TUSD) ele continua cobrado (linha da
+# TUSD injetada com ICMS 0,00). Cada kWh compensado devolveu R$ 0,7732, e nao
+# os R$ 0,9006 do modelo - 16,5% a menos.
+# POR QUE: o Convenio ICMS 16/2015 (clausula primeira, par. 1o, II), que todos
+# os estados internalizaram, diz que a isencao NAO se aplica "aos encargos de
+# conexao ou uso do sistema de distribuicao". E a regra do pais ("so TE").
+# EXCECOES (levantamento de 02-03/12/2026; so fonte primaria - lei, RICMS,
+# fatura ou decisao judicial com efeito para todos; listas de blogs de venda
+# nao contam):
+#   MG - LEI: RICMS/2023, Anexo X, Parte 1, item 181 (so solar): a lista do que
+#        nao e isento (subitem 181.4) NAO cita o uso do sistema de distribuicao
+#        (o item 182, das outras fontes, cita). Isencao integral ate 2028; de
+#        2029 a 2032 o subitem 181.5 reduz o beneficio em 20% ao ano, com
+#        "redução de base de cálculo" de 80/60/40/20% (lido em 03/12/2026) -
+#        ou seja, 20/40/60/80% do ICMS volta a ser cobrado; eficacia ate
+#        31/12/2032. De 2033 em diante: regra do pais.
+#   ES - LEI: Lei 7.000/2001, art. 5o-D (redacao da Lei 11.759/2022): isencao
+#        da energia compensada ate 31/12/2032, sem lista de exclusoes; o ES
+#        aderiu a regra mineira (Lei 11.253/2021, art. 5o). De 2033 em diante:
+#        regra do pais. (Nao conferido numa fatura da EDP ES - Limitacoes.)
+#   MT - JUSTICA: TJMT, Orgao Especial, ADI 1018481-79.2021.8.11.0000 (nov/2022):
+#        o estado nao pode cobrar ICMS sobre a TUSD da energia compensada.
+#   GO - JUSTICA: TJGO julgou inconstitucional a cobranca em 10/09/2025 (ADI;
+#        liminar de 29/01/2025). Decisao da aluna (02/12/2026): MT e GO seguem a
+#        Justica. Risco declarado: no PI o STF restabeleceu uma cobranca
+#        parecida (05/02/2026).
+#   MA - fica na regra do pais: a sentenca de 29/10/2026 e de 1a instancia
+#        (decisao da aluna, 02/12/2026: "so TE" ate a 2a instancia).
+#
+# A CONTA. Em cada ano, o que um kWh compensado deixa de devolver e
+#     tarifa x parte_tusd x ICMS x fracao_cobrada(ano)
+# tarifa = a da conta (com impostos, Equacao 6); tarifa x parte_tusd = a parte
+# do uso da rede com impostos; x ICMS (aliquota "por dentro") = o ICMS dela.
+# Conferido na fatura real: 1,0294 x 0,5953 x 0,19 = 0,1164 -> 0,9006 - 0,1164
+# = 0,7842 contra 0,7732 da fatura; a sobra de ~0,011 e a limitacao ja
+# declarada do Fio B sem impostos.
+#   parte_tusd - TUSD / (TUSD + TE) da distribuidora (coluna parte_tusd do
+#                fio_b_por_distribuidora.csv, dados abertos da ANEEL, B1
+#                residencial convencional, sem impostos); sem valor, a da
+#                distribuidora da capital do estado; sem isso, a mediana.
+#   ICMS       - aliquota da conta residencial do estado pela faixa do consumo
+#                MEDIO que a pessoa informa (ICMS_RESIDENCIAL_POR_UF, abaixo).
+#
+# O QUE ISTO NAO MUDA (decisao do plano de 02/12/2026):
+#   - o dimensionamento (paineis, kWp, inversor) e o teto do art. 655-I: na
+#     fatura da Copel o minimo foi conferido SEM impostos, entao o ICMS nao
+#     ajuda a chegar ao minimo. A perda entra so no DINHEIRO: economia, conta
+#     mes a mes, retorno e 25 anos;
+#   - quando o Fio B vem informado na chamada (casos de validacao do artigo):
+#     nada muda, para os casos seguirem reproduziveis.
+
+# Regra por estado: fracao do ICMS da parte do uso da rede que e COBRADA no
+# kWh compensado, por ano. Estado fora desta tabela = 1,0 (regra do pais).
+REGRA_ICMS_TUSD_PADRAO = {
+    "regra": "so_te",
+    "fonte": ("Convênio ICMS 16/2015, cláusula primeira, § 1º, II (a isenção não "
+              "se aplica ao uso do sistema de distribuição); conferido na fatura "
+              "da Copel de out/2026 (01/12/2026)"),
+}
+REGRA_ICMS_TUSD_POR_UF = {
+    "MG": {"regra": "lei_mg",
+           "cobrada": {2029: 0.2, 2030: 0.4, 2031: 0.6, 2032: 0.8},
+           "isento_ate": 2028, "volta_a_regra_em": 2033,
+           "fonte": ("RICMS/2023 de MG, Anexo X, Parte 1, item 181 (subitens 181.4 "
+                     "e 181.5); lido em 02 e 03/12/2026")},
+    "ES": {"regra": "lei_es", "cobrada": {},
+           "isento_ate": 2032, "volta_a_regra_em": 2033,
+           "fonte": ("Lei 7.000/2001 do ES, art. 5º-D (redação da Lei 11.759/2022); "
+                     "Lei 11.253/2021, art. 5º; lido em 03/12/2026")},
+    "MT": {"regra": "justica", "isento_ate": None,
+           "fonte": ("TJMT, Órgão Especial, ADI 1018481-79.2021.8.11.0000 "
+                     "(nov/2022); conferido em 02/12/2026")},
+    "GO": {"regra": "justica", "isento_ate": None,
+           "fonte": ("TJGO, ADI julgada em 10/09/2025 (liminar de 29/01/2025); "
+                     "conferido em 02/12/2026")},
+}
+
+
+def fracao_icms_tusd_cobrada(uf, ano):
+    """Fracao (0 a 1) do ICMS da parte do uso da rede cobrada sobre o kWh
+    compensado, no estado e no ano (ver REGRA_ICMS_TUSD_POR_UF)."""
+    regra = REGRA_ICMS_TUSD_POR_UF.get((uf or "").strip().upper())
+    if regra is None:
+        return 1.0
+    if regra["regra"] == "justica":
+        return 0.0
+    if ano <= regra["isento_ate"]:
+        return 0.0
+    if ano >= regra["volta_a_regra_em"]:
+        return 1.0
+    return regra["cobrada"].get(ano, 1.0)
+
+
+# Aliquota do ICMS da conta RESIDENCIAL comum (B1, nao baixa renda) por estado,
+# faixa inteira, conferida para dez/2026 (levantamento de 02/12/2026,
+# claude/item31/icms_estados_site_02-12.txt no Project). "Carga" = aliquota
+# nominal "por dentro", JA SOMADO o adicional de fundo de pobreza quando a
+# fatura o cobra (AL, SE, GO, RJ acima de 300 kWh). faixas: (ate_kWh, carga),
+# a ultima sem teto (None). modo "conta_inteira": a faixa do consumo vale para
+# a conta toda; "progressiva" (so SC): cada parcela com a sua carga, e o motor
+# usa a carga media da conta. por_ligacao: a regra muda com a ligacao.
+# a_partir_de: troca das faixas num ano (RJ: o STF, ADIs 7077 e 7634, de
+# 04/03/2026, derrubou o adicional de fundo de pobreza sobre a energia a partir
+# de 01/01/2027). CONFERIR DE NOVO em ~marco/2027 (reforma tributaria).
+ICMS_RESIDENCIAL_POR_UF = {
+    "AC": {"modo": "conta_inteira", "faixas": [(100, 0.0), (140, 0.16), (None, 0.19)], "fonte": "LC 55/1997 art. 18 V; faturas Energisa AC 2025-26 a 19%"},
+    "AL": {"modo": "conta_inteira", "por_ligacao": {"mono": [(30, 0.0), (None, 0.215)], "bi": [(None, 0.215)], "tri": [(100, 0.0), (None, 0.215)]}, "fonte": "Lei 5.900/1996 art. 17 I b (red. Lei 9.776/2025, desde 01/04/2026) 20,5% + 1% FECOEP"},
+    "AM": {"modo": "conta_inteira", "faixas": [(100, 0.0), (150, 0.1), (None, 0.2)], "fonte": "Conv. ICMS 86/2019 (ate 31/12/2026) + modal 20%"},
+    "AP": {"modo": "conta_inteira", "faixas": [(None, 0.18)], "fonte": "Lei 400/1997 art. 37 III i (red. Lei 1.949/2015); sem fundo de pobreza"},
+    "BA": {"modo": "conta_inteira", "faixas": [(50, 0.0), (None, 0.205)], "fonte": "Lei 7.014/1996 art. 15 I; faturas Coelba 2026 a 20,5%"},
+    "CE": {"modo": "conta_inteira", "faixas": [(50, 0.0), (None, 0.2)], "fonte": "Lei 12.670/1996 art. 44; fatura Enel CE B1 residencial 2026 a 20%"},
+    "DF": {"modo": "conta_inteira", "faixas": [(200, 0.12), (None, 0.2)], "fonte": "Lei 1.254/1996 art. 18 II d 3 (12% ate 200); acima, 20% (Dec. 43.521/2022, Lei 7.326/2023)"},
+    "ES": {"modo": "conta_inteira", "faixas": [(50, 0.12), (None, 0.17)], "fonte": "Lei 7.000/2001 art. 20"},
+    "GO": {"modo": "conta_inteira", "por_ligacao": {"mono": [(80, 0.17), (None, 0.19)], "bi": [(None, 0.19)], "tri": [(None, 0.19)]}, "fonte": "RCTE art. 20; STF (05/05/2026): 17% + 2% PROTEGE; fatura Equatorial GO 2026 a 19%"},
+    "MA": {"modo": "conta_inteira", "faixas": [(50, 0.0), (None, 0.23)], "fonte": "Lei 7.799/2002 art. 23 (geral 23% desde 23/02/2025, Lei 12.426/2024); faturas residenciais 2024 a 22%"},
+    "MG": {"modo": "conta_inteira", "faixas": [(None, 0.18)], "fonte": "RICMS/MG 2023; faturas Cemig 2026 a 18%"},
+    "MS": {"modo": "conta_inteira", "faixas": [(50, 0.0), (None, 0.17)], "fonte": "RICMS/MS art. 41 V b; fatura Energisa MS 2025 a 17%"},
+    "MT": {"modo": "conta_inteira", "faixas": [(100, 0.0), (150, 0.1), (None, 0.17)], "fonte": "Conv. 86/2019; quadro Energisa MT; fatura 2025 a 17%"},
+    "PA": {"modo": "conta_inteira", "por_ligacao": {"mono": [(100, 0.0), (150, 0.15), (None, 0.19)], "bi": [(None, 0.19)], "tri": [(None, 0.19)]}, "fonte": "RICMS-PA Anexo I arts. 205-206; Dec. 4.829/2025 (modal 19%)"},
+    "PB": {"modo": "conta_inteira", "faixas": [(50, 0.0), (None, 0.2)], "fonte": "Lei 12.788/2023 (20%); Energisa PB (2026): 20% no residencial"},
+    "PE": {"modo": "conta_inteira", "faixas": [(None, 0.205)], "fonte": "RC SEFAZ-PE 27/2024; faturas Neoenergia PE 2026 a 20,5%"},
+    "PI": {"modo": "conta_inteira", "faixas": [(50, 0.0), (None, 0.225)], "fonte": "RICMS-PI art. 61 I; Lei 8.558/2024 (22,5%); faturas Equatorial PI 2026"},
+    "PR": {"modo": "conta_inteira", "faixas": [(None, 0.19)], "fonte": "Lei 11.580/1996 art. 14; fatura Copel residencial out/2026 a 19%"},
+    "RJ": {"modo": "conta_inteira", "faixas": [(50, 0.0), (300, 0.18), (None, 0.24)], "a_partir_de": {2027: [(50, 0.0), (300, 0.18), (None, 0.2)]}, "fonte": "Lei 2.657/1996 art. 14 VI; Consulta SEFAZ-RJ 13/2024 (>300: 20% + 4% FECP); STF ADIs 7077 e 7634 (04/03/2026): FECP sobre energia invalido a partir de 2027"},
+    "RN": {"modo": "conta_inteira", "faixas": [(None, 0.2)], "fonte": "modal 20% desde 20/03/2025; faturas Cosern 2025-26 a 20%"},
+    "RO": {"modo": "conta_inteira", "faixas": [(220, 0.17), (None, 0.195)], "fonte": "Lei 688/1996 art. 27 I f; RICMS/RO 2018 art. 12 I f 1; faturas Energisa RO 2026"},
+    "RR": {"modo": "conta_inteira", "faixas": [(None, 0.2)], "fonte": "fatura Roraima Energia jan/2026 a 20%"},
+    "RS": {"modo": "conta_inteira", "faixas": [(50, 0.12), (None, 0.17)], "fonte": "RICMS-RS Livro I art. 27 V e X; compilacao GES-EE 03/03/2026"},
+    "SC": {"modo": "progressiva", "faixas": [(150, 0.12), (None, 0.17)], "fonte": "RICMS-SC art. 26 III a; faturas Celesc nov/2025 e jan/2026 (12% + 17%)"},
+    "SE": {"modo": "conta_inteira", "faixas": [(50, 0.0), (None, 0.2)], "fonte": "Lei 3.796/1996 (red. Lei 9.176/2023) 19% + 1% FCP (Lei 4.731/2002 art. 2-A); faturas Energisa SE 2026"},
+    "SP": {"modo": "conta_inteira", "faixas": [(90, 0.0), (200, 0.12), (None, 0.18)], "fonte": "RICMS-SP Anexo I art. 29 II a; Lei 6.374/1989 art. 34 par. 1 item 4"},
+    "TO": {"modo": "conta_inteira", "faixas": [(None, 0.2)], "fonte": "faturas Energisa TO 2026 a 20%"},
+}
+DATA_ICMS_ESTADOS = "02/12/2026"
+
+_LIGACAO_ICMS = {"monofasica": "mono", "bifasica": "bi", "trifasica": "tri"}
+
+
+def carga_icms_residencial(uf, consumo_kwh, tipo_ligacao=None, ano=None):
+    """
+    Aliquota do ICMS (fracao) da conta residencial do estado para o consumo
+    medio informado. Ligacao nao informada = bifasica (a mesma premissa do
+    custo de disponibilidade). Estado desconhecido = None.
+    """
+    regra = ICMS_RESIDENCIAL_POR_UF.get((uf or "").strip().upper())
+    if regra is None:
+        return None
+    if ano is None:
+        ano = data_de_hoje().year
+    if "por_ligacao" in regra:
+        faixas = regra["por_ligacao"][_LIGACAO_ICMS.get(tipo_ligacao or TIPO_LIGACAO_PRESUMIDO, "bi")]
+    else:
+        faixas = regra["faixas"]
+    for inicio, outras in sorted(regra.get("a_partir_de", {}).items()):
+        if ano >= inicio:
+            faixas = outras
+    consumo = max(float(consumo_kwh or 0.0), 0.0)
+    if regra["modo"] == "progressiva":
+        if consumo <= 0:
+            return faixas[0][1]
+        imposto, antes = 0.0, 0.0
+        for teto, carga in faixas:
+            teto = math.inf if teto is None else teto
+            imposto += max(0.0, min(consumo, teto) - antes) * carga
+            antes = teto
+            if consumo <= teto:
+                break
+        return imposto / consumo
+    for teto, carga in faixas:
+        if teto is None or consumo <= teto:
+            return carga
+    return faixas[-1][1]
+
+
+def _mediana_simples(valores):
+    v = sorted(x for x in valores if x is not None)
+    if not v:
+        return None
+    meio = len(v) // 2
+    return v[meio] if len(v) % 2 else (v[meio - 1] + v[meio]) / 2
+
+
+PARTE_TUSD_MEDIANA = _mediana_simples(PARTE_TUSD_POR_DISTRIBUIDORA.values())
+# Nomes da tabela embutida (FIO_B_POR_UF) que diferem do CSV da ANEEL.
+_NOME_CSV_DA_CAPITAL = {"ÂMBAR ENERGIA RR": "ÂMBAR RORAIMA"}
+
+
+def parte_tusd_da_referencia(referencia_fio_b):
+    """
+    (parte_tusd, origem) para a distribuidora que o motor usou no Fio B:
+    origem "distribuidora" (a propria), "capital" (a da capital do estado) ou
+    "mediana" (mediana do arquivo). (None, None) sem nenhum valor.
+    """
+    ref = referencia_fio_b or {}
+    cnpj = ref.get("cnpj")
+    if cnpj and PARTE_TUSD_POR_DISTRIBUIDORA.get(cnpj):
+        return PARTE_TUSD_POR_DISTRIBUIDORA[cnpj], "distribuidora"
+    uf = (ref.get("uf") or "").strip().upper()
+    if uf in FIO_B_POR_UF:
+        nome = FIO_B_POR_UF[uf]["distribuidora"].upper()
+        nome = _NOME_CSV_DA_CAPITAL.get(nome, nome)
+        for c, d in FIO_B_POR_DISTRIBUIDORA.items():
+            if d["distribuidora"].upper() == nome and PARTE_TUSD_POR_DISTRIBUIDORA.get(c):
+                return PARTE_TUSD_POR_DISTRIBUIDORA[c], "capital"
+    if PARTE_TUSD_MEDIANA:
+        return PARTE_TUSD_MEDIANA, "mediana"
+    return None, None
+
+
+def icms_tusd_da_simulacao(referencia_fio_b, consumo_medio_kwh, tipo_ligacao=None):
+    """
+    Junta tudo o que a simulacao precisa sobre o ICMS da parte do uso da rede.
+
+    Devolve um dicionario:
+      uf, regra ("so_te", "lei_mg", "lei_es", "justica"), fonte,
+      parte_tusd, origem_parte_tusd, aliquota_hoje (ICMS do ano de hoje),
+      perda(ano) - funcao: fracao da TARIFA que o kWh compensado deixa de
+                   devolver naquele ano civil (0 quando nao ha cobranca).
+    Sem estado identificado: aliquota = mediana das 27 para o consumo.
+    Sem parte TUSD nenhuma: perda sempre 0 (o motor de antes).
+    """
+    uf = ((referencia_fio_b or {}).get("uf") or "").strip().upper() or None
+    parte, origem_parte = parte_tusd_da_referencia(referencia_fio_b)
+    regra = REGRA_ICMS_TUSD_POR_UF.get(uf, REGRA_ICMS_TUSD_PADRAO)
+
+    def aliquota(ano):
+        if uf in ICMS_RESIDENCIAL_POR_UF:
+            return carga_icms_residencial(uf, consumo_medio_kwh, tipo_ligacao, ano)
+        return _mediana_simples(carga_icms_residencial(u, consumo_medio_kwh, tipo_ligacao, ano)
+                                for u in ICMS_RESIDENCIAL_POR_UF)
+
+    cache = {}
+
+    def perda(ano):
+        if ano not in cache:
+            fracao = fracao_icms_tusd_cobrada(uf, ano)
+            cache[ano] = (parte * aliquota(ano) * fracao) if (parte and fracao) else 0.0
+        return cache[ano]
+
+    return {
+        "uf": uf,
+        "regra": regra["regra"],
+        "fonte": regra["fonte"],
+        "parte_tusd": parte,
+        "origem_parte_tusd": origem_parte,
+        "aliquota_hoje": aliquota(data_de_hoje().year),
+        "perda": perda,
+    }
 
 
 # ---------------------------------------------------------------------
@@ -1302,9 +1571,16 @@ def simultaneidade_do_perfil(perfil=None):
 
 def economia_do_ano_com_simultaneidade(geracao_por_mes_kwh, consumo_por_mes_kwh,
                                        piso_disponibilidade_kwh, tarifa,
-                                       parcela_fio_b_por_kwh, fracao):
+                                       parcela_fio_b_por_kwh, fracao,
+                                       perda_icms_por_kwh=0.0):
     """
     Economia de 1 ano quando uma fracao da geracao e usada na hora.
+
+    perda_icms_por_kwh (fase 4, item 31, 03/12/2026): R$ que cada kWh
+    compensado deixa de devolver pelo ICMS da parte do uso da rede (bloco
+    "ICMS NA PARTE DO USO DA REDE"). Entra so no dinheiro (a conta com
+    painel); o teto do art. 655-I continua so com o Fio B. Em 0, a conta de
+    antes, bit a bit.
 
     geracao_por_mes_kwh e consumo_por_mes_kwh: listas (ou dicionarios com os
     mesmos meses, na mesma ordem) de 12 valores.
@@ -1342,7 +1618,13 @@ def economia_do_ano_com_simultaneidade(geracao_por_mes_kwh, consumo_por_mes_kwh,
     for cm, rm, tm in zip(c, rede, tetos):
         em = compensada * tm / soma_teto if soma_teto > 0 else 0.0
         sem += max(cm * tarifa, minimo)
-        com += max(minimo, (rm - em) * tarifa + em * f)
+        if perda_icms_por_kwh:
+            cobrado = f + perda_icms_por_kwh
+            if cobrado > tarifa:
+                cobrado = max(tarifa, f)
+            com += max(minimo, (rm - em) * tarifa + em * cobrado)
+        else:
+            com += max(minimo, (rm - em) * tarifa + em * f)
     return {
         "economia": sem - com,
         "usada_na_hora_kwh": sum(usada),
@@ -1358,7 +1640,7 @@ def economia_do_ano_com_simultaneidade(geracao_por_mes_kwh, consumo_por_mes_kwh,
 def faturas_mensais_com_creditos(geracao_por_mes_kwh, consumo_por_mes_kwh, tarifa,
                                  valor_economizado_kwh,
                                  piso_disponibilidade_kwh=0.0, max_ciclos=6,
-                                 simultaneidade=0.0):
+                                 simultaneidade=0.0, perda_icms_por_kwh=0.0):
     """
     Estima quanto a pessoa pagaria de luz em cada mes do ano, simulando o
     SALDO DE CREDITOS do Sistema de Compensacao de Energia Eletrica.
@@ -1408,8 +1690,17 @@ def faturas_mensais_com_creditos(geracao_por_mes_kwh, consumo_por_mes_kwh, tarif
     tarifa - valor_economizado_kwh (Equacao 7), por isso nao precisa de
     parametro proprio. Sem a regra, a conta sem painel tambem respeita o
     minimo (art. 290, caput). Valendo 0, a conta pode zerar.
+
+    perda_icms_por_kwh (fase 4, item 31, 03/12/2026): R$ que cada kWh
+    compensado deixa de devolver pelo ICMS da parte do uso da rede. Sai do
+    que a compensacao abate na conta; o teto do mes (art. 655-I) continua so
+    com o Fio B. Em 0, a conta de antes, bit a bit.
     """
     meses = list(geracao_por_mes_kwh.keys())
+    devolvido_por_kwh = valor_economizado_kwh
+    if perda_icms_por_kwh:
+        devolvido_por_kwh = max(valor_economizado_kwh - perda_icms_por_kwh,
+                                min(valor_economizado_kwh, 0.0))
 
     saldo_creditos = 0.0
     total_anterior = None
@@ -1459,7 +1750,7 @@ def faturas_mensais_com_creditos(geracao_por_mes_kwh, consumo_por_mes_kwh, tarif
             # a conta com a compensacao.
             minimo_reais = piso_disponibilidade_kwh * tarifa
             fatura_sem_solar = max(consumo_mes * tarifa, minimo_reais)
-            fatura = max(consumo_da_rede * tarifa - (compensado * valor_economizado_kwh),
+            fatura = max(consumo_da_rede * tarifa - (compensado * devolvido_por_kwh),
                          minimo_reais)
 
             faturas_sem_solar[mes] = fatura_sem_solar
@@ -1650,7 +1941,7 @@ def retorno_mes_a_mes(custo_total, geracao_anual_kwh, consumo_por_mes_kwh,
                       simultaneidade=0.0, geracao_por_mes_kwh=None,
                       oem_anual=0.0, troca_inversor=0.0,
                       troca_mes=TROCA_INVERSOR_MES,
-                      cobranca_pos_2029=None):
+                      cobranca_pos_2029=None, perda_icms=None):
     """
     Retorno do investimento mes a mes, com a escalada do Fio B da Lei
     14.300/2022 e a degradacao dos modulos (ver o bloco acima).
@@ -1692,6 +1983,11 @@ def retorno_mes_a_mes(custo_total, geracao_anual_kwh, consumo_por_mes_kwh,
     Nunca levanta excecao por economia zero ou negativa: o retorno sai
     infinito e quem decide o que dizer e o simulacao.py (mesma regra de
     payback_meses).
+
+    perda_icms (fase 4, item 31, 03/12/2026): funcao ano_civil -> fracao da
+    TARIFA que cada kWh compensado deixa de devolver pelo ICMS da parte do uso
+    da rede (icms_tusd_da_simulacao()["perda"]). Entra so no dinheiro; o teto
+    do art. 655-I continua so com o Fio B. None = a conta de antes, bit a bit.
 
     simultaneidade (fase 4, N1): fracao da geracao usada na hora. Com ela
     maior que zero, a economia de cada mes sai de
@@ -1741,13 +2037,22 @@ def retorno_mes_a_mes(custo_total, geracao_anual_kwh, consumo_por_mes_kwh,
                 teto_por_cobranca[f] = consumo_compensavel_do_ano(
                     consumo_anual, piso_disponibilidade_kwh, consumos, tarifa, f)
             geracao = geracao_anual_kwh * (1 - degradacao_anual) ** k
+            # FASE 4, item 31: o ICMS da parte do uso da rede (R$/kWh
+            # compensado) daquele ano; 0 sem perda_icms (a conta de antes).
+            extra = tarifa * perda_icms(ano_civil) if perda_icms else 0.0
             if simultaneidade:
-                if (f, k) not in economia_com_simultaneidade:
+                if (f, k, extra) not in economia_com_simultaneidade:
                     fator = (1 - degradacao_anual) ** k
-                    economia_com_simultaneidade[(f, k)] = economia_do_ano_com_simultaneidade(
+                    economia_com_simultaneidade[(f, k, extra)] = economia_do_ano_com_simultaneidade(
                         [gm * fator for gm in geracao_mensal], consumos,
-                        piso_disponibilidade_kwh, tarifa, f, simultaneidade)["economia"]
-                economia_par = economia_com_simultaneidade[(f, k)] / 12
+                        piso_disponibilidade_kwh, tarifa, f, simultaneidade,
+                        perda_icms_por_kwh=extra)["economia"]
+                economia_par = economia_com_simultaneidade[(f, k, extra)] / 12
+            elif extra:
+                cobrado = f + extra
+                if cobrado > tarifa:
+                    cobrado = max(tarifa, f)
+                economia_par = max(min(geracao, teto_por_cobranca[f]), 0.0) * (tarifa - cobrado) / 12
             else:
                 economia_par = max(min(geracao, teto_por_cobranca[f]), 0.0) * (tarifa - f) / 12
             por_par[(ano_civil, k)] = (economia_par, p)
