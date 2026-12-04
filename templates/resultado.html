@@ -908,7 +908,7 @@
 
         <details class="nota-mais">
             <summary>Entenda o gráfico</summary>
-            <p class="grafico-nota">{% if resultado.modo_consumo == 'mensal' %}O número embaixo de cada mês é quanto você deixa de pagar. A energia que sobra nos meses de mais sol vira crédito e é usada nos de menos sol.{% else %}Mostramos um mês médio, pelo consumo que você informou. Para ver o seu ano mês a mês, preencha os 12 meses da conta.{% endif %} A parte laranja é o que continua na conta: a taxa pelo uso da rede, que a lei cobra de quem tem painéis. {% if resultado.piso_anual_kwh and resultado.piso_anual_kwh > 0 %}Aqui ela fica abaixo da taxa mínima da distribuidora, e a conta para nesse mínimo: as duas não se somam.{% else %}Aqui ela já passa da taxa mínima da distribuidora, e as duas não se somam.{% endif %}</p>
+            <p class="grafico-nota">{% if resultado.modo_consumo == 'mensal' %}O número embaixo de cada mês é quanto você deixa de pagar. A energia que sobra nos meses de mais sol vira crédito e é usada nos de menos sol.{% else %}Mostramos um mês médio, pelo consumo que você informou. Para ver o seu ano mês a mês, preencha os 12 meses da conta.{% endif %}{% set icms_na_conta = resultado.icms_tusd_perda_por_kwh and resultado.icms_tusd_perda_por_kwh > 0 %} A parte laranja é o que continua na conta: a taxa pelo uso da rede, que a lei cobra de quem tem painéis{% if icms_na_conta %}, mais o ICMS da parte do uso da rede{% endif %}. {% if resultado.piso_anual_kwh and resultado.piso_anual_kwh > 0 %}Aqui a taxa fica abaixo do valor mínimo da conta, e vale o mínimo{% if icms_na_conta %}, com o ICMS somado{% else %}: os dois não se somam{% endif %}.{% else %}Aqui a taxa já passa do valor mínimo da conta, e os dois não se somam.{% endif %}</p>
         </details>
 
         {% set fatura_media_com_solar = resultado.fatura_media_com_solar %}
@@ -1294,7 +1294,7 @@
 
         <details class="faq-item">
             <summary>Minha conta de luz vai zerar?</summary>
-            <p>Não. Toda conta tem um valor mínimo, que depende da ligação da casa. E sobre a energia abatida continua a taxa pelo uso da rede, que a lei aumenta até 2029; por isso cada kWh abatido vale menos que a tarifa cheia. As duas não se somam: a conta fica na maior. Tudo isso já está nesta simulação. Mais em <a href="{{ url_for('pagina', nome='economia') }}">Economia e retorno</a>.</p>
+            <p>Não. Toda conta tem um valor mínimo, que depende da ligação da casa. E sobre a energia abatida continua a taxa pelo uso da rede, que a lei aumenta até 2029; por isso cada kWh abatido vale menos que a tarifa cheia. As duas não se somam: a conta fica na maior.{% if resultado.icms_tusd_perda_por_kwh and resultado.icms_tusd_perda_por_kwh > 0 %} Somado a isso vem o ICMS da parte do uso da rede.{% endif %} Tudo isso já está nesta simulação. Mais em <a href="{{ url_for('pagina', nome='economia') }}">Economia e retorno</a>.</p>
         </details>
 
         <details class="faq-item">
