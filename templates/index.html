@@ -113,9 +113,9 @@
                     </span>
                 </label>
                 <select id="distribuidora" name="distribuidora">
-                    <option value="">Não sei — usar a que dá a menor economia</option>
+                    <option value="">Não sei</option>
                 </select>
-                <p class="hint" id="hint-distribuidora">O nome está na sua conta de luz, geralmente no alto. Na dúvida, deixe como está: usamos a que dá a menor economia, para não prometer mais do que você terá.</p>
+                <p class="hint" id="hint-distribuidora">O nome está na sua conta de luz, geralmente no alto. Na dúvida, deixe como está: usamos a de taxa mais alta pelo uso da rede, que quase sempre dá a menor economia.</p>
             </div>
 
             <div class="dica-conta">
@@ -845,7 +845,7 @@
                 selecao.innerHTML = '';
                 var nenhuma = document.createElement('option');
                 nenhuma.value = '';
-                nenhuma.textContent = 'Não sei — usar a que dá a menor economia';
+                nenhuma.textContent = 'Não sei';
                 selecao.appendChild(nenhuma);
                 opcoes.forEach(function (cnpj) {
                     var o = document.createElement('option');
