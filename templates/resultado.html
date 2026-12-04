@@ -974,12 +974,22 @@
                 <span class="valor">− R$ {{ br(resultado.cobrancas_nao_energia_reais) }}</span>
             </li>
             {%- endif %}
-            <li>
+            {% set usa_na_hora = resultado.simultaneidade_informada and (resultado.energia_usada_na_hora_anual_kwh or 0) > 0 %}{% if usa_na_hora %}<li>
                 <span>
-                    Energia que de fato abate sua conta
+                    Energia usada na hora
+                    <span class="tip">
+                        <button type="button" class="tip-btn" aria-label="O que é a energia usada na hora?">i</button>
+                        <span class="tip-bubble">Usada pela casa no momento em que é gerada. Não passa pela rede e economiza a tarifa inteira.</span>
+                    </span>
+                </span>
+                <span class="valor">{{ br(resultado.energia_usada_na_hora_anual_kwh, 0) }} kWh/ano</span>
+            </li>
+            {% endif %}<li>
+                <span>
+                    {% if usa_na_hora %}Energia que volta da rede como desconto{% else %}Energia que de fato abate sua conta{% endif %}
                     <span class="tip">
                         <button type="button" class="tip-btn" aria-label="Por que não é toda a energia gerada?">i</button>
-                        <span class="tip-bubble">Só esta parte da geração vira desconto na conta.{% if resultado.arranjo_subiu_pelo_minimo_eletrico %} O menor sistema que funciona já gera mais do que a conta consegue abater.{% else %} Como não existe meio painel, o sistema costuma gerar um pouco a mais.{% endif %} A sobra vira crédito, que expira em 60 meses se não houver consumo para abater.{% if resultado.piso_anual_kwh and resultado.piso_anual_kwh > 0 %} E a conta não pode ficar abaixo do mínimo da distribuidora (linha seguinte).{% endif %}</span>
+                        <span class="tip-bubble">{% if usa_na_hora %}A parte da geração que vai para a rede e volta como desconto.{% else %}Só esta parte da geração vira desconto na conta.{% endif %}{% if resultado.arranjo_subiu_pelo_minimo_eletrico %} O menor sistema que funciona já gera mais do que a conta consegue abater.{% else %} Como não existe meio painel, o sistema costuma gerar um pouco a mais.{% endif %} A sobra vira crédito, que expira em 60 meses se não houver consumo para abater.{% if resultado.piso_anual_kwh and resultado.piso_anual_kwh > 0 %} E a conta não pode ficar abaixo do mínimo da distribuidora (linha seguinte).{% endif %}</span>
                     </span>
                 </span>
                 <span class="valor">{{ br(resultado.energia_compensavel_anual_kwh, 0) }} kWh/ano</span>
