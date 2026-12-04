@@ -1404,7 +1404,8 @@ def _simular_uma_vez(cidade, consumo_medio_kwh, valor_fatura_reais,
         "valor_economizado_por_kwh": economia_kwh,
         # --- fase 4, item 31 (03/12/2026): ICMS na parte do uso da rede ---
         # icms_tusd_regra None = Fio B informado na chamada (nada aplicado).
-        # "so_te" (regra do pais), "lei_mg", "lei_es" ou "justica" (MT, GO).
+        # "so_te" (regra do pais), "lei_mg" ou "justica" (MT, GO). (O ES saiu
+        # das excecoes em 03/12/2026: so o programa GERAR isenta.)
         # icms_tusd_perda_por_kwh: R$ que cada kWh compensado deixa de
         # devolver hoje (ja descontado da economia, da conta e do retorno).
         "icms_tusd_regra": icms_tusd["regra"] if icms_tusd else None,

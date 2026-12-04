@@ -378,14 +378,15 @@ def eq11_mes_a_mes(I, G_ano, C_meses, C_disp, T, F_B, ano0, mes0, d=DEGRADACAO,
 #     kWh, 17% no resto, carga media); RJ acima de 300 kWh: 24% ate 2026, 20%
 #     de 2027 em diante; sem UF, a mediana das 27 cargas.
 #   fracao_cobrada: MG 0 ate 2028, 20/40/60/80% de 2029 a 2032, 100% de 2033;
-#     ES 0 ate 2032, 100% de 2033; MT e GO 0 (Justica); os demais 100%.
+#     MT e GO 0 (Justica); os demais 100% (o ES inclusive, desde 03/12/2026:
+#     a isencao do art. 5o-D e so do programa GERAR).
 #   Nada disso entra na Equacao 4 (teto do art. 655-I) nem no dimensionamento.
 # Tabela reescrita do levantamento de 02/12/2026 (icms_estados_site_02-12.txt):
 # (teto em kWh ou None, carga); "mono"/"tri" so onde a regra muda com a ligacao.
 ICMS_TEXTO = {
     "AC": [(100, 0.0), (140, 0.16), (None, 0.19)], "AM": [(100, 0.0), (150, 0.10), (None, 0.20)],
     "AP": [(None, 0.18)], "BA": [(50, 0.0), (None, 0.205)], "CE": [(50, 0.0), (None, 0.20)],
-    "DF": [(200, 0.12), (None, 0.20)], "ES": [(50, 0.12), (None, 0.17)],
+    "DF": [(200, 0.12), (None, 0.20)], "ES": [(50, 0.0), (None, 0.17)],
     "MA": [(50, 0.0), (None, 0.23)], "MG": [(None, 0.18)], "MS": [(50, 0.0), (None, 0.17)],
     "MT": [(100, 0.0), (150, 0.10), (None, 0.17)], "PB": [(50, 0.0), (None, 0.20)],
     "PE": [(None, 0.205)], "PI": [(50, 0.0), (None, 0.225)], "PR": [(None, 0.19)],
@@ -422,8 +423,6 @@ def fracao_texto(uf, ano):
         return 0.0
     if uf == "MG":
         return 0.0 if ano <= 2028 else {2029: 0.2, 2030: 0.4, 2031: 0.6, 2032: 0.8}.get(ano, 1.0)
-    if uf == "ES":
-        return 0.0 if ano <= 2032 else 1.0
     return 1.0
 
 

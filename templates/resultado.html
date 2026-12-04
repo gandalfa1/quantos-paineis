@@ -765,11 +765,10 @@
         <p class="nota-exata">A economia cai um pouco até 2029: a lei aumenta, a cada ano, a parte da tarifa cobrada de quem tem painéis.</p>
         {%- endif %}{#- ITEM 31 (03/12/2026): ICMS na parte do uso da rede. Uma frase, so a do estado da pessoa (regra no calculo.py, REGRA_ICMS_TUSD_POR_UF). Sem regra (Fio B informado) ou sem parte TUSD (conta sem o ICMS): nenhuma frase. -#}
         {%- set icms_regra = resultado.icms_tusd_regra if (resultado.icms_tusd_regra == "justica" or resultado.icms_tusd_parte_tusd) else none %}
-        {%- if icms_regra == "so_te" and resultado.icms_tusd_uf %}<p class="nota-exata">No seu estado, a energia abatida ainda paga ICMS na parte do uso da rede. Isso já está na conta acima.</p>
+        {%- if icms_regra == "so_te" and resultado.icms_tusd_uf %}<p class="nota-exata">No seu estado, a energia abatida ainda paga ICMS na parte do uso da rede. Isso já está na conta acima.{% if resultado.icms_tusd_uf == "ES" %} Quem participa do programa GERAR, do governo do estado, pode ficar isento desse ICMS até 2032.{% endif %}</p>
         {%- elif icms_regra == "so_te" %}<p class="nota-exata">Na maior parte do país, a energia abatida ainda paga ICMS na parte do uso da rede. Isso já está na conta acima.</p>
         {%- elif icms_regra == "justica" %}<p class="nota-exata">No seu estado, uma decisão da Justiça impede a cobrança de ICMS sobre a energia abatida. Se a decisão mudar, o retorno fica mais longo.</p>
         {%- elif icms_regra == "lei_mg" %}<p class="nota-exata">Em Minas Gerais, a energia abatida não paga ICMS até 2028. De 2029 a 2032, a cobrança na parte do uso da rede volta aos poucos. Isso já está na conta acima.</p>
-        {%- elif icms_regra == "lei_es" %}<p class="nota-exata">No Espírito Santo, a energia abatida não paga ICMS até 2032. Isso já está na conta acima.</p>
         {%- endif %}
         {#- FASE 1, PASSO 8 (02/10/2026) - OS DOIS CAMPOS OPCIONAIS NUM AVISO
             SO. Ate aqui este bloco avisava apenas o tipo de ligacao. Com a
