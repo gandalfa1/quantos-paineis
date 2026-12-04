@@ -931,10 +931,14 @@ def aviso_tarifa_da_conta(tarifa_da_conta, referencia_cheia):
 #        "redução de base de cálculo" de 80/60/40/20% (lido em 03/12/2026) -
 #        ou seja, 20/40/60/80% do ICMS volta a ser cobrado; eficacia ate
 #        31/12/2032. De 2033 em diante: regra do pais.
-#   ES - LEI: Lei 7.000/2001, art. 5o-D (redacao da Lei 11.759/2022): isencao
-#        da energia compensada ate 31/12/2032, sem lista de exclusoes; o ES
-#        aderiu a regra mineira (Lei 11.253/2021, art. 5o). De 2033 em diante:
-#        regra do pais. (Nao conferido numa fatura da EDP ES - Limitacoes.)
+#   ES - fica na REGRA DO PAIS (corrigido em 03/12/2026, PR seguinte ao #21):
+#        a regra geral do estado, Lei 7.000/2001, art. 5o, par. 6o, I, b (Lei
+#        10.807/2018), tambem exclui "uso do sistema de distribuicao". A
+#        isencao inteira ate 2032 (art. 5o-D, redacao da Lei 11.759/2022) e o
+#        beneficio do programa GERAR (Lei 11.253/2021; cBenef ES100001), e a
+#        EDP ES so a aplica a quem esta no programa (modelos de fatura GD I e
+#        GD II de 2026: TUSD compensada sem credito de ICMS). A plataforma nao
+#        supoe a participacao no GERAR (Limitacoes).
 #   MT - JUSTICA: TJMT, Orgao Especial, ADI 1018481-79.2021.8.11.0000 (nov/2022):
 #        o estado nao pode cobrar ICMS sobre a TUSD da energia compensada.
 #   GO - JUSTICA: TJGO julgou inconstitucional a cobranca em 10/09/2025 (ADI;
@@ -980,10 +984,6 @@ REGRA_ICMS_TUSD_POR_UF = {
            "isento_ate": 2028, "volta_a_regra_em": 2033,
            "fonte": ("RICMS/2023 de MG, Anexo X, Parte 1, item 181 (subitens 181.4 "
                      "e 181.5); lido em 02 e 03/12/2026")},
-    "ES": {"regra": "lei_es", "cobrada": {},
-           "isento_ate": 2032, "volta_a_regra_em": 2033,
-           "fonte": ("Lei 7.000/2001 do ES, art. 5º-D (redação da Lei 11.759/2022); "
-                     "Lei 11.253/2021, art. 5º; lido em 03/12/2026")},
     "MT": {"regra": "justica", "isento_ate": None,
            "fonte": ("TJMT, Órgão Especial, ADI 1018481-79.2021.8.11.0000 "
                      "(nov/2022); conferido em 02/12/2026")},
@@ -1027,7 +1027,7 @@ ICMS_RESIDENCIAL_POR_UF = {
     "BA": {"modo": "conta_inteira", "faixas": [(50, 0.0), (None, 0.205)], "fonte": "Lei 7.014/1996 art. 15 I; faturas Coelba 2026 a 20,5%"},
     "CE": {"modo": "conta_inteira", "faixas": [(50, 0.0), (None, 0.2)], "fonte": "Lei 12.670/1996 art. 44; fatura Enel CE B1 residencial 2026 a 20%"},
     "DF": {"modo": "conta_inteira", "faixas": [(200, 0.12), (None, 0.2)], "fonte": "Lei 1.254/1996 art. 18 II d 3 (12% ate 200); acima, 20% (Dec. 43.521/2022, Lei 7.326/2023)"},
-    "ES": {"modo": "conta_inteira", "faixas": [(50, 0.12), (None, 0.17)], "fonte": "Lei 7.000/2001 art. 20"},
+    "ES": {"modo": "conta_inteira", "faixas": [(50, 0.0), (None, 0.17)], "fonte": "RICMS/ES art. 5o (cBenef ES100013: residencial ate 50 kWh isento); Lei 7.000/2001 art. 20 (17%); conferido em 03/12/2026"},
     "GO": {"modo": "conta_inteira", "por_ligacao": {"mono": [(80, 0.17), (None, 0.19)], "bi": [(None, 0.19)], "tri": [(None, 0.19)]}, "fonte": "RCTE art. 20; STF (05/05/2026): 17% + 2% PROTEGE; fatura Equatorial GO 2026 a 19%"},
     "MA": {"modo": "conta_inteira", "faixas": [(50, 0.0), (None, 0.23)], "fonte": "Lei 7.799/2002 art. 23 (geral 23% desde 23/02/2025, Lei 12.426/2024); faturas residenciais 2024 a 22%"},
     "MG": {"modo": "conta_inteira", "faixas": [(None, 0.18)], "fonte": "RICMS/MG 2023; faturas Cemig 2026 a 18%"},
@@ -1129,7 +1129,7 @@ def icms_tusd_da_simulacao(referencia_fio_b, consumo_medio_kwh, tipo_ligacao=Non
     Junta tudo o que a simulacao precisa sobre o ICMS da parte do uso da rede.
 
     Devolve um dicionario:
-      uf, regra ("so_te", "lei_mg", "lei_es", "justica"), fonte,
+      uf, regra ("so_te", "lei_mg", "justica"), fonte,
       parte_tusd, origem_parte_tusd, aliquota_hoje (ICMS do ano de hoje),
       perda(ano) - funcao: fracao da TARIFA que o kWh compensado deixa de
                    devolver naquele ano civil (0 quando nao ha cobranca).
