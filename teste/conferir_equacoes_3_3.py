@@ -76,6 +76,14 @@ simulacao refeita com aquela placa, com o inversor Growatt/Deye quando algum
 serve, senao o primeiro de outra marca que serve, senao "nao serve"
 (conferir_outras_marcas). Erros plantados: 27.
 
+FASE 4, ITEM 31 (03/12/2026): ICMS na parte do uso da rede (TUSD) da energia
+compensada. Pelo texto do calculo.py (bloco "ICMS NA PARTE DO USO DA REDE"),
+programado aqui de novo, com a tabela de aliquotas reescrita a partir do
+levantamento de 02/12/2026: cada kWh compensado devolve
+T - f - T x parte_TUSD x ICMS x fracao_cobrada(UF, ano) - na economia, no
+retorno mes a mes e nos 25 anos; o dimensionamento e a Equacao 4 nao mudam.
+A varredura ganhou MG (a unica regra que muda ano a ano). Erros plantados: 34.
+
 Roda sem internet: a geocodificacao e a NASA POWER sao substituidas por
 dubles que devolvem o estado e os 12 valores de HSP informados no teste.
 
@@ -264,8 +272,10 @@ TROCA, MES_TROCA = 0.15, 120
 POUPANCA = 0.0357
 
 
-def fluxo_25(I, G_ano, C_meses, C_disp, T, F_B, ano0, mes0, d=DEGRADACAO, X=None):
-    """(economia por mes, custos por mes, ano civil de cada mes), 300 meses."""
+def fluxo_25(I, G_ano, C_meses, C_disp, T, F_B, ano0, mes0, d=DEGRADACAO, X=None,
+             perda=None):
+    """(economia por mes, custos por mes, ano civil de cada mes), 300 meses.
+    perda: item 31, fracao da tarifa perdida por kWh compensado no ano (ICMS)."""
     eco, cus, anos, tetos, par = [], [], [], {}, {}
     for t in range(300):
         ano = ano0 + (mes0 - 1 + t) // 12
@@ -280,7 +290,10 @@ def fluxo_25(I, G_ano, C_meses, C_disp, T, F_B, ano0, mes0, d=DEGRADACAO, X=None
             else:
                 if f not in tetos:             # a Equacao 4 so depende de f
                     tetos[f] = eq4(C_meses, C_disp, T, f)[1]
-                par[(ano, t // 12)] = max(min(G_ano * (1 - d) ** (t // 12), tetos[f]), 0.0) * (T - f) / 12
+                cobrado = f + (T * perda(ano) if perda else 0.0)   # item 31: + ICMS da rede
+                if cobrado > T and cobrado > f:
+                    cobrado = max(T, f)
+                par[(ano, t // 12)] = max(min(G_ano * (1 - d) ** (t // 12), tetos[f]), 0.0) * (T - cobrado) / 12
         eco.append(par[(ano, t // 12)])
         cus.append(I * OEM / 12 + (I * TROCA if t == MES_TROCA else 0.0))
         anos.append(ano)
@@ -352,6 +365,91 @@ def eq11_mes_a_mes(I, G_ano, C_meses, C_disp, T, F_B, ano0, mes0, d=DEGRADACAO,
 
 
 # ---------------------------------------------------------------------------
+# FASE 4, ITEM 31 (03/12/2026): ICMS NA PARTE DO USO DA REDE, pelo TEXTO
+# ---------------------------------------------------------------------------
+#   perda(ano) = parte_TUSD x ICMS x fracao_cobrada(UF, ano), em fracao da tarifa;
+#   cada kWh compensado devolve T - f - T x perda(ano), nunca menos que zero
+#   por causa do ICMS (a cobranca total fica no maximo na tarifa).
+#   parte_TUSD: esta conferencia usa o Fio B do ESTADO (sem CNPJ), entao vale a
+#     da distribuidora da capital no fio_b_por_distribuidora.csv; sem UF, a
+#     mediana do arquivo.
+#   ICMS: aliquota da conta residencial do estado pela faixa do consumo MEDIO
+#     (ligacao nao informada = bifasica); SC progressiva (12% nos 150 primeiros
+#     kWh, 17% no resto, carga media); RJ acima de 300 kWh: 24% ate 2026, 20%
+#     de 2027 em diante; sem UF, a mediana das 27 cargas.
+#   fracao_cobrada: MG 0 ate 2028, 20/40/60/80% de 2029 a 2032, 100% de 2033;
+#     ES 0 ate 2032, 100% de 2033; MT e GO 0 (Justica); os demais 100%.
+#   Nada disso entra na Equacao 4 (teto do art. 655-I) nem no dimensionamento.
+# Tabela reescrita do levantamento de 02/12/2026 (icms_estados_site_02-12.txt):
+# (teto em kWh ou None, carga); "mono"/"tri" so onde a regra muda com a ligacao.
+ICMS_TEXTO = {
+    "AC": [(100, 0.0), (140, 0.16), (None, 0.19)], "AM": [(100, 0.0), (150, 0.10), (None, 0.20)],
+    "AP": [(None, 0.18)], "BA": [(50, 0.0), (None, 0.205)], "CE": [(50, 0.0), (None, 0.20)],
+    "DF": [(200, 0.12), (None, 0.20)], "ES": [(50, 0.12), (None, 0.17)],
+    "MA": [(50, 0.0), (None, 0.23)], "MG": [(None, 0.18)], "MS": [(50, 0.0), (None, 0.17)],
+    "MT": [(100, 0.0), (150, 0.10), (None, 0.17)], "PB": [(50, 0.0), (None, 0.20)],
+    "PE": [(None, 0.205)], "PI": [(50, 0.0), (None, 0.225)], "PR": [(None, 0.19)],
+    "RJ": [(50, 0.0), (300, 0.18), (None, 0.24)], "RN": [(None, 0.20)],
+    "RO": [(220, 0.17), (None, 0.195)], "RR": [(None, 0.20)], "RS": [(50, 0.12), (None, 0.17)],
+    "SE": [(50, 0.0), (None, 0.20)], "SP": [(90, 0.0), (200, 0.12), (None, 0.18)],
+    "TO": [(None, 0.20)],
+    "AL": [(None, 0.215)], "AL/mono": [(30, 0.0), (None, 0.215)], "AL/tri": [(100, 0.0), (None, 0.215)],
+    "GO": [(None, 0.19)], "GO/mono": [(80, 0.17), (None, 0.19)],
+    "PA": [(None, 0.19)], "PA/mono": [(100, 0.0), (150, 0.15), (None, 0.19)],
+}
+RJ_2027 = [(50, 0.0), (300, 0.18), (None, 0.20)]
+
+
+def icms_texto(uf, consumo, ligacao, ano):
+    if uf is None:
+        valores = sorted(icms_texto(u, consumo, ligacao, ano)
+                         for u in [k for k in ICMS_TEXTO if "/" not in k] + ["SC"])
+        assert len(valores) == 27
+        return valores[len(valores) // 2] + 0.0      # 27 valores: o do meio
+    if uf == "SC":
+        return (0.12 * min(consumo, 150) + 0.17 * max(consumo - 150, 0)) / consumo
+    sufixo = {"monofasica": "/mono", "trifasica": "/tri"}.get(ligacao, "")
+    faixas = ICMS_TEXTO.get(uf + sufixo, ICMS_TEXTO.get(uf))
+    if uf == "RJ" and ano >= 2027:
+        faixas = RJ_2027
+    for teto, carga in faixas:
+        if teto is None or consumo <= teto:
+            return carga
+
+
+def fracao_texto(uf, ano):
+    if uf in ("MT", "GO"):
+        return 0.0
+    if uf == "MG":
+        return 0.0 if ano <= 2028 else {2029: 0.2, 2030: 0.4, 2031: 0.6, 2032: 0.8}.get(ano, 1.0)
+    if uf == "ES":
+        return 0.0 if ano <= 2032 else 1.0
+    return 1.0
+
+
+def parte_tusd_texto():
+    """{UF: parte TUSD da distribuidora da capital}, e a mediana do arquivo."""
+    nomes = dict(CAPITAL, RR="Âmbar Roraima")
+    partes, por_nome = [], {}
+    with open(os.path.join(PASTA, "fio_b_por_distribuidora.csv"), encoding="utf-8-sig") as fh:
+        cab = next(fh).rstrip("\n").split(";")
+        for linha in fh:
+            c = dict(zip(cab, linha.rstrip("\n").split(";")))
+            v = float(c["parte_tusd"].replace(",", "."))
+            partes.append(v)
+            por_nome[c["distribuidora"].upper()] = v
+    partes.sort()
+    n = len(partes)
+    mediana = partes[n // 2] if n % 2 else (partes[n // 2 - 1] + partes[n // 2]) / 2
+    return {uf: por_nome[nome.upper()] for uf, nome in nomes.items()}, mediana
+
+
+def perda_texto(uf, consumo, ligacao):
+    parte = PARTE_TUSD_UF.get(uf, PARTE_TUSD_MEDIANA_TEXTO)
+    return lambda ano: parte * icms_texto(uf, consumo, ligacao, ano) * fracao_texto(uf, ano)
+
+
+# ---------------------------------------------------------------------------
 # Fio B da concessionaria da capital: conferido contra a tabela da ANEEL
 # ---------------------------------------------------------------------------
 CAPITAL = {"AC": "EAC", "AL": "EQUATORIAL AL", "AP": "CEA", "AM": "Âmbar Amazonas",
@@ -375,6 +473,9 @@ def fio_b_da_tabela_aneel():
     return {uf: round(tab[nome], 6) for uf, nome in CAPITAL.items()}
 
 
+PARTE_TUSD_UF, PARTE_TUSD_MEDIANA_TEXTO = parte_tusd_texto()     # item 31
+
+
 # ---------------------------------------------------------------------------
 # Uma simulacao pelas equacoes do texto
 # ---------------------------------------------------------------------------
@@ -391,7 +492,9 @@ def pelas_equacoes(C_meses, V_fat, C_fat, ligacao, uf, H, fio_b_uf, mediana,
     H_ano = eq1(H)
     Ccm, C_comp = eq4(C_meses, C_disp, T, f)
     r = {"T": T, "f": f, "v": v, "H_ano": H_ano, "C_comp": C_comp, "Ccm": Ccm,
-         "C_disp": C_disp, "C_meses": list(C_meses), "F_B": F_B}
+         "C_disp": C_disp, "C_meses": list(C_meses), "F_B": F_B,
+         # item 31: ligacao nao informada = bifasica (a mesma premissa do minimo)
+         "perda": perda_texto(uf, sum(C_meses) / 12, ligacao or "bifasica")}
     if C_comp <= 0:
         r["guarda"] = "sem_energia_compensavel"
         return r
@@ -406,11 +509,13 @@ def completar(r, N_final, H):
     P_inst = N_final * P_MOD
     P_inv = eq7(P_inst)
     G_m, G_ano = eq8(P_inst, H)
-    E_comp, S_ano = eq9(G_ano, r["C_comp"], r["v"])
+    # item 31: o dinheiro de cada kWh compensado hoje e v - T x perda(ano de hoje)
+    v_hoje = r["v"] - r["T"] * r["perda"](DATA_DA_CONFERENCIA.year)
+    E_comp, S_ano = eq9(G_ano, r["C_comp"], v_hoje)
     I = eq10(P_inst)
     PB = eq11(I, S_ano)
     fluxo = fluxo_25(I, G_ano, r["C_meses"], r["C_disp"], r["T"], r["F_B"],
-                     DATA_DA_CONFERENCIA.year, DATA_DA_CONFERENCIA.month)
+                     DATA_DA_CONFERENCIA.year, DATA_DA_CONFERENCIA.month, perda=r["perda"])
     PB_mes, eco_anos = eq11_mes_a_mes(I, G_ano, r["C_meses"], r["C_disp"], r["T"], r["F_B"],
                                       DATA_DA_CONFERENCIA.year, DATA_DA_CONFERENCIA.month,
                                       fluxo=fluxo)
@@ -426,7 +531,8 @@ def completar(r, N_final, H):
 def pior_caso(r, X):
     """Lucro e TIR em 25 anos com a cobranca maxima X de 2029 em diante."""
     eco, cus, _ = fluxo_25(r["I"], r["G_ano"], r["C_meses"], r["C_disp"], r["T"], r["F_B"],
-                           DATA_DA_CONFERENCIA.year, DATA_DA_CONFERENCIA.month, X=X)
+                           DATA_DA_CONFERENCIA.year, DATA_DA_CONFERENCIA.month, X=X,
+                           perda=r["perda"])
     liq = [e - c for e, c in zip(eco, cus)]
     return sum(liq) - r["I"], tir_texto(r["I"], liq), retorno_que_fica(r["I"], eco, cus)
 
@@ -1054,6 +1160,7 @@ PERFIS = {
     "MT": perfil(3691 / (2.4 * 0.8 * 365), 0.08, 3),
     "SC": perfil(4.3, 0.30),
     "TO": perfil(5.6, 0.12, 8),
+    "MG": perfil(5.3, 0.18, 1),       # item 31 (03/12/2026): a regra de MG muda ano a ano
     None: perfil(5.0, 0.15),
 }
 
@@ -1061,18 +1168,24 @@ PERFIS = {
 # setembro/2026 (precos de junho/2026). Com os de marco/2026 (os do TCC e dos
 # artigos) eram: custo 7881,60 / 9150,00 / 13513,50 / 6590,80 / 7881,60 e
 # payback 48,6 / 49,1 / 38,0 / 67,6 / 46,8. Economia, modulos e inversor iguais.
+# Item 31 (03/12/2026): economia e payback simples com o ICMS da parte do uso
+# da rede (BA, PR, AM, SP cobram; MT nao, pela Justica). Conferidos a mao:
+# E_comp x (v - T x parte_TUSD x ICMS) / 12 (Guaira: 3.600 x (0,6213 - 0,75 x
+# 0,5953 x 0,19) / 12 = 160,94). Antes: economia 162,08 / 186,38 / 355,49 /
+# 97,50 / 168,28 e payback 51,5 / 52,6 / 41,7 / 70,7 / 49,6. Custo, modulos e
+# inversor iguais.
 CASOS_OFICIAIS = [  # (cidade, UF, consumo, economia/mes, custo, payback em meses, modulos, inversor)
-    ("Bom Jesus da Lapa", "BA", 300, 162.08, 8347.20, 51.5, 4, 2.0),
-    ("Guaira", "PR", 300, 186.38, 9795.00, 52.6, 5, 2.5),
-    ("Manaus", "AM", 550, 355.49, 14806.80, 41.7, 9, 5.0),
-    ("Campinas", "SP", 180, 97.50, 6897.80, 70.7, 3, 1.5),
+    ("Bom Jesus da Lapa", "BA", 300, 129.50, 8347.20, 64.5, 4, 2.0),
+    ("Guaira", "PR", 300, 160.94, 9795.00, 60.9, 5, 2.5),
+    ("Manaus", "AM", 550, 299.47, 14806.80, 49.4, 9, 5.0),
+    ("Campinas", "SP", 180, 89.07, 6897.80, 77.4, 3, 1.5),
     ("Cuiaba", "MT", 300, 168.28, 8347.20, 49.6, 4, 2.0),
 ]
 
 
 def varredura():
     ligacoes = [None, "monofasica", "bifasica", "trifasica"]
-    for uf in ["BA", "PR", "AM", "SP", "MT", "SC", "TO", None]:
+    for uf in ["BA", "PR", "AM", "SP", "MT", "SC", "TO", "MG", None]:
         for lig in ligacoes:
             for tarifa in (0.60, 0.75, 0.95):
                 for consumo in range(20, 1660, 20):
@@ -1349,6 +1462,10 @@ def erros_plantados():
         # Item 14a (27/11/2026): o topo da janela de MPPT esquecido
         "topo da janela de MPPT esquecido": (
             "calculo", "vmp_na_temperatura_minima", lambda m, t=0.0: 0.0),
+        # Item 31 (03/12/2026): a regra por estado do ICMS da rede esquecida
+        # (cobrado tambem em MT, pela Justica, e em MG, pela lei ate 2028)
+        "ICMS da rede cobrado nos estados de excecao": (
+            "calculo", "fracao_icms_tusd_cobrada", lambda uf, ano: 1.0),
     }
     detectadas = 0
     for nome, (modulo, funcao, nova) in mutacoes.items():

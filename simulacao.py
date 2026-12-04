@@ -89,6 +89,9 @@ from calculo import (
     cobranca_maxima_pos_2029,
     tarifa_cheia_de_referencia,
     aviso_tarifa_da_conta,
+    # Fase 4, item 31 (03/12/2026): ICMS na parte do uso da rede (TUSD) da
+    # energia compensada.
+    icms_tusd_da_simulacao,
     indicadores_longo_prazo,
     POUPANCA_REAL_ANUAL,
     POUPANCA_PERIODO,
@@ -721,6 +724,23 @@ def _simular_uma_vez(cidade, consumo_medio_kwh, valor_fatura_reais,
     # Parcela cobrada por kWh compensado (Fio B x percentual do ano), R$/kWh.
     parcela_fio_b_por_kwh = tarifa - economia_kwh
 
+    # FASE 4, ITEM 31 (03/12/2026): ICMS NA PARTE DO USO DA REDE (TUSD) DA
+    # ENERGIA COMPENSADA. Na maior parte do pais o ICMS so volta na parte de
+    # energia (TE) do kWh compensado; na parte do uso da rede ele continua
+    # cobrado (regra, excecoes e fontes no calculo.py, bloco "ICMS NA PARTE DO
+    # USO DA REDE"). perda_icms_kwh = R$ que cada kWh compensado deixa de
+    # devolver HOJE. Entra so no dinheiro (economia, conta mes a mes, retorno);
+    # o dimensionamento e o teto do art. 655-I continuam com
+    # parcela_fio_b_por_kwh, como antes. Fio B informado na chamada (casos de
+    # validacao): nada muda.
+    if referencia_fio_b.get("informado_na_chamada"):
+        icms_tusd = None
+        perda_icms_kwh = 0.0
+    else:
+        icms_tusd = icms_tusd_da_simulacao(referencia_fio_b, consumo_medio_kwh,
+                                           tipo_ligacao_usado)
+        perda_icms_kwh = tarifa * icms_tusd["perda"](ano_referencia_fio_b())
+
     consumo_anual_kwh = sum(consumo_por_mes_kwh.values())
 
     # O piso do ANO nao e sempre 12 x o piso mensal: num mes em que o
@@ -1052,7 +1072,8 @@ def _simular_uma_vez(cidade, consumo_medio_kwh, valor_fatura_reais,
         tarifa,
         parcela_fio_b_por_kwh,
     )
-    economia_anual = economia_anual_estimada(energia_compensavel, economia_kwh)
+    economia_anual = economia_anual_estimada(energia_compensavel,
+                                             economia_kwh - perda_icms_kwh)
 
     # 5a) FASE 4, N1 (03/11/2026): ENERGIA USADA NA HORA. Quando a pessoa diz
     # em que horario a casa mais usa energia, uma fracao da geracao deixa de
@@ -1067,7 +1088,8 @@ def _simular_uma_vez(cidade, consumo_medio_kwh, valor_fatura_reais,
     if fracao_na_hora:
         conta_na_hora = economia_do_ano_com_simultaneidade(
             geracao_por_mes, consumo_por_mes_kwh, piso_disponibilidade_kwh,
-            tarifa, parcela_fio_b_por_kwh, fracao_na_hora)
+            tarifa, parcela_fio_b_por_kwh, fracao_na_hora,
+            perda_icms_por_kwh=perda_icms_kwh)
         economia_anual = conta_na_hora["economia"]
         energia_compensavel = conta_na_hora["compensada_kwh"]
         energia_usada_na_hora_anual = conta_na_hora["usada_na_hora_kwh"]
@@ -1094,6 +1116,7 @@ def _simular_uma_vez(cidade, consumo_medio_kwh, valor_fatura_reais,
         valor_economizado_kwh=economia_kwh,
         piso_disponibilidade_kwh=piso_disponibilidade_kwh,
         simultaneidade=fracao_na_hora,
+        perda_icms_por_kwh=perda_icms_kwh,
     )
     fatura_por_mes = serie_faturas["fatura_por_mes"]
     fatura_sem_solar_por_mes = serie_faturas["fatura_sem_solar_por_mes"]
@@ -1143,7 +1166,8 @@ def _simular_uma_vez(cidade, consumo_medio_kwh, valor_fatura_reais,
         piso_disponibilidade_kwh, tarifa, fio_b,
         percentual_fixo=None if ano_fio_b is not None else percentual_fio_b,
         simultaneidade=fracao_na_hora, geracao_por_mes_kwh=geracao_por_mes,
-        oem_anual=OEM_ANUAL_FRACAO, troca_inversor=TROCA_INVERSOR_FRACAO)
+        oem_anual=OEM_ANUAL_FRACAO, troca_inversor=TROCA_INVERSOR_FRACAO,
+        perda_icms=icms_tusd["perda"] if icms_tusd else None)
     payback = retorno["payback_meses"]
     longo_prazo = indicadores_longo_prazo(retorno, custo_total)
     cobranca_maxima, cobranca_maxima_estimada = (
@@ -1155,7 +1179,8 @@ def _simular_uma_vez(cidade, consumo_medio_kwh, valor_fatura_reais,
             piso_disponibilidade_kwh, tarifa, fio_b,
             simultaneidade=fracao_na_hora, geracao_por_mes_kwh=geracao_por_mes,
             oem_anual=OEM_ANUAL_FRACAO, troca_inversor=TROCA_INVERSOR_FRACAO,
-            cobranca_pos_2029=cobranca_maxima)
+            cobranca_pos_2029=cobranca_maxima,
+            perda_icms=icms_tusd["perda"] if icms_tusd else None)
         longo_prazo_pior = indicadores_longo_prazo(retorno_pior, custo_total)
         saldo_por_ano_pior = retorno_pior["anos_prazo"]
     else:
@@ -1377,6 +1402,18 @@ def _simular_uma_vez(cidade, consumo_medio_kwh, valor_fatura_reais,
         "excedente_anual_kwh": excedente_anual_kwh,
         "excedente_percentual": excedente_percentual,
         "valor_economizado_por_kwh": economia_kwh,
+        # --- fase 4, item 31 (03/12/2026): ICMS na parte do uso da rede ---
+        # icms_tusd_regra None = Fio B informado na chamada (nada aplicado).
+        # "so_te" (regra do pais), "lei_mg", "lei_es" ou "justica" (MT, GO).
+        # icms_tusd_perda_por_kwh: R$ que cada kWh compensado deixa de
+        # devolver hoje (ja descontado da economia, da conta e do retorno).
+        "icms_tusd_regra": icms_tusd["regra"] if icms_tusd else None,
+        "icms_tusd_uf": icms_tusd["uf"] if icms_tusd else None,
+        "icms_tusd_aliquota": icms_tusd["aliquota_hoje"] if icms_tusd else None,
+        "icms_tusd_parte_tusd": icms_tusd["parte_tusd"] if icms_tusd else None,
+        "icms_tusd_origem_parte": icms_tusd["origem_parte_tusd"] if icms_tusd else None,
+        "icms_tusd_fonte": icms_tusd["fonte"] if icms_tusd else None,
+        "icms_tusd_perda_por_kwh": perda_icms_kwh,
         # --- fase 4, N1 (03/11/2026): energia usada na hora ---
         # simultaneidade_informada False = a pessoa nao respondeu e a conta e
         # a de 0% (a de antes); a tela diz isso. Com resposta,

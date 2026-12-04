@@ -79,7 +79,7 @@ Depois, abra `http://127.0.0.1:5000` no navegador. As páginas de explicação f
 python teste/conferir_equacoes_3_3.py
 ```
 
-Ele programa as equações de novo a partir do texto, sem chamar o motor, e compara os dois em 33.472 simulações, em toda a faixa residencial de consumo, até os inversores trifásicos de 25 kW. Confere também as listas de outras placas e de outros inversores do resultado, inclusive os inversores um pouco maiores. Depois introduz 33 erros de propósito no motor, um de cada vez, para provar que a conferência percebe cada um. O resultado esperado é **0 divergências** e **33 de 33 erros detectados**. Leva cerca de 5 minutos. A saída está em `teste/resultado_da_conferencia.txt`.
+Ele programa as equações de novo a partir do texto, sem chamar o motor, e compara os dois em 37.656 simulações, em toda a faixa residencial de consumo, até os inversores trifásicos de 25 kW. Confere também as listas de outras placas e de outros inversores do resultado, inclusive os inversores um pouco maiores. Depois introduz 34 erros de propósito no motor, um de cada vez, para provar que a conferência percebe cada um. O resultado esperado é **0 divergências** e **34 de 34 erros detectados**. Leva cerca de 8 minutos. A saída está em `teste/resultado_da_conferencia.txt`.
 
 **Os dados da ANEEL.** Depois de cada atualização, `python teste/conferir_dados_aneel.py` confere os dois arquivos e reprova valor que mudou sem vigência nova.
 
@@ -87,7 +87,7 @@ Ele programa as equações de novo a partir do texto, sem chamar o motor, e comp
 
 **A tabela de rede.** `python teste/conferir_tabela_rede.py` confere a tabela nas 10 cidades do artigo e planta 10 defeitos, um de cada vez, para provar que cada um desliga a tabela inteira.
 
-**O gráfico do dinheiro ao longo dos anos.** `python teste/conferir_curva_dinheiro.py` confere, em 2.063 simulações, que a tabela de 25 anos do gráfico bate com a soma ano a ano e com o resultado de 25 anos, e que a linha passa do zero no mês do retorno (também no pior caso de 2029). Depois planta 4 erros e exige que todos sejam pegos. Leva cerca de 20 segundos.
+**O gráfico do dinheiro ao longo dos anos.** `python teste/conferir_curva_dinheiro.py` confere, em 1.881 simulações, que a tabela de 25 anos do gráfico bate com a soma ano a ano e com o resultado de 25 anos, e que a linha passa do zero no mês do retorno (também no pior caso de 2029). Depois planta 4 erros e exige que todos sejam pegos. Leva cerca de 20 segundos.
 
 ## Atualização automática do Fio B
 
