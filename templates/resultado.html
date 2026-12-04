@@ -1015,7 +1015,7 @@
             {% if resultado.simultaneidade_perfil == "noite" %}quase toda à noite{% elif resultado.simultaneidade_perfil == "igual" %}igual de dia e de noite{% else %}bastante durante o dia{% endif %}
             — contamos {{ br(resultado.simultaneidade_fracao * 100, 0) }}%. Essa parte economiza a tarifa inteira, sem a taxa pelo uso da rede.
             {%- else %}
-            não informada — contamos 0%, o lado mais cauteloso. Em casas com painéis, costuma ficar entre 34% e 39%.
+            não informada — contamos 0%, o lado mais cauteloso. Em casas com painéis, a média fica entre 34% e 39%.
             {%- endif %}
         </p>
         {% endif %}
