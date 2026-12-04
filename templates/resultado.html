@@ -1224,7 +1224,7 @@
             <tr class="sub"><td>Troca do inversor, depois de {{ resultado.troca_inversor_apos_anos }} anos</td><td class="v">R$ {{ br(resultado.troca_inversor_reais, 0) }}</td></tr>
         </table>
         {% if lpp %}
-        <p class="alt"><strong>E se a regra de 2029 pesar mais?</strong> No pior caso, a economia em 25 anos cairia para cerca de <strong>R$ {{ centenas(lpp.economia) }}</strong>{% if not pior_muda %}; o tempo de retorno não muda, porque o sistema se paga antes de 2029{% endif %}.</p>
+        <p class="alt"><strong>E se a regra de 2029 pesar mais?</strong> No pior caso, a economia em 25 anos cairia para cerca de <strong>R$ {{ centenas(lpp.economia) }}</strong>{% if lpp.payback_meses > 300 %}, menos do que os gastos, e o sistema não se pagaria{% elif not pior_muda %}; o tempo de retorno não muda, porque o sistema se paga antes de 2029{% endif %}.</p>
         <details class="nota-mais">
             <summary>Entenda a mudança de 2029</summary>
             <p class="grafico-nota">Até 2028 a lei já fixa a taxa pelo uso da rede: 60%, 75% e 90% de uma parte da tarifa. Para 2029, a ANEEL ainda vai criar a regra, que pode cobrar mais. A conta principal usa essa parte inteira (100%); o pior caso, a cobrança máxima que a lei permite{% if resultado.cobranca_maxima_estimada %} (estimada: a ANEEL ainda não publicou esse valor para a sua distribuidora){% endif %}. O real deve ficar entre as duas.</p>
@@ -1240,7 +1240,7 @@
                 <span class="rot">Poupança</span>
                 <div class="trilho"><div class="seg poup" style="width: {{ (resultado.poupanca_real_anual / escala * 50) | round(1) }}%"></div><span class="txt" style="left: calc({{ (resultado.poupanca_real_anual / escala * 50) | round(1) }}% + 8px)">{{ br(resultado.poupanca_real_anual * 100, 1) }}% ao ano</span></div>
             </div>
-            <p class="nota">{% if tir_ref is not none %}Os painéis rendem como uma aplicação de cerca de {{ br(tir_ref * 100, 1 if tir_ref < 0.1 else 0) }}% ao ano, paga em desconto na conta.{% else %}Os painéis não chegam a devolver o que custaram.{% endif %} A poupança rendeu {{ br(resultado.poupanca_real_anual * 100, 1) }}% nos últimos 12 meses (os dois já sem a inflação). Em 25 anos, você fica com cerca de <strong>R$ {{ centenas(principal.vpl_poupanca | abs) }} a {{ "mais" if principal.vpl_poupanca > 0 else "menos" }}</strong> do que na poupança.</p>
+            <p class="nota">{% if tir_ref is not none %}Os painéis rendem como uma aplicação de cerca de {{ br(tir_ref * 100, 1 if tir_ref < 0.1 else 0) }}% ao ano, paga em desconto na conta.{% else %}Os painéis não chegam a devolver o que custaram.{% endif %} A poupança rendeu {{ br(resultado.poupanca_real_anual * 100, 1) }}% nos últimos 12 meses (os dois já sem a inflação). Em 25 anos, você fica com cerca de <strong>R$ {{ centenas(principal.vpl_poupanca | abs) }} a {{ "mais" if principal.vpl_poupanca > 0 else "menos" }}</strong> do que na poupança.{% if ganha_poupanca and lpp and lpp.vpl_poupanca < 0 %} No pior caso da regra de 2029, ficaria com menos.{% endif %}</p>
         </div>
 
         <details class="nota-mais">
