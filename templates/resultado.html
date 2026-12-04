@@ -906,6 +906,14 @@
         </div>
         {% endif %}
 
+        {#- REVISAO DO SITE COM 2 AGENTES, I6 (04/12/2026, texto da aluna): o
+            grafico e a tabela usam a conta SEM as cobrancas que nao sao energia
+            (iluminacao publica etc.), que continuam na conta com ou sem paineis.
+            Uma frase diz isso e, no mes tipico, da a conta com elas somadas. -#}
+        {% if resultado.cobrancas_nao_energia_reais %}
+        <p class="grafico-nota fora-do-resumo">{% if resultado.modo_consumo == 'mensal' %}O gráfico não inclui os R$ {{ br(resultado.cobrancas_nao_energia_reais) }} que não são energia, que continuam na conta todo mês.{% else %}Somando os R$ {{ br(resultado.cobrancas_nao_energia_reais) }} que não são energia, a conta vai de R$ {{ br(resultado.fatura_media_sem_solar + resultado.cobrancas_nao_energia_reais) }} para R$ {{ br(resultado.fatura_media_com_solar + resultado.cobrancas_nao_energia_reais) }}.{% endif %}</p>
+        {% endif %}
+
         <details class="nota-mais">
             <summary>Entenda o gráfico</summary>
             <p class="grafico-nota">{% if resultado.modo_consumo == 'mensal' %}O número embaixo de cada mês é quanto você deixa de pagar. A energia que sobra nos meses de mais sol vira crédito e é usada nos de menos sol.{% else %}Mostramos um mês médio, pelo consumo que você informou. Para ver o seu ano mês a mês, preencha os 12 meses da conta.{% endif %}{% set icms_na_conta = resultado.icms_tusd_perda_por_kwh and resultado.icms_tusd_perda_por_kwh > 0 %} A parte laranja é o que continua na conta: a taxa pelo uso da rede, que a lei cobra de quem tem painéis{% if icms_na_conta %}, mais o ICMS da parte do uso da rede{% endif %}. {% if resultado.piso_anual_kwh and resultado.piso_anual_kwh > 0 %}Aqui a taxa fica abaixo do valor mínimo da conta, e vale o mínimo{% if icms_na_conta %}, com o ICMS somado{% else %}: os dois não se somam{% endif %}.{% else %}Aqui a taxa já passa do valor mínimo da conta, e os dois não se somam.{% endif %}</p>
