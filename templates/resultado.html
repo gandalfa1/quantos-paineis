@@ -1278,14 +1278,14 @@
             <div>
             <div class="tabela-wrap">
             <table class="tabela-geracao tabela-retorno">
-                <tr><th>Indicador (25 anos, valores reais)</th>{% if lpp %}<th>Cobrança só no Fio B (principal)</th><th>Cobrança máxima após 2029 (pior caso)</th>{% else %}<th>Valor</th>{% endif %}</tr>
+                <tr><th>Indicador (25 anos, valores reais)</th>{% if lpp %}<th>Conta principal</th><th>Pior caso após 2029</th>{% else %}<th>Valor</th>{% endif %}</tr>
                 {%- set casos = [lp, lpp] if lpp else [lp] %}
                 <tr><td>TIR real</td>{% for c in casos %}<td>{{ (br(c.tir * 100, 1) ~ "% a.a.") if c.tir is not none else "não existe" }}</td>{% endfor %}</tr>
-                <tr><td>VPL a {{ br(resultado.poupanca_real_anual * 100, 2) }}% a.a. (poupança)</td>{% for c in casos %}<td>R$ {{ br(c.vpl_poupanca, 0) }}</td>{% endfor %}</tr>
-                <tr><td>VPL a {{ br(resultado.tesouro_real_anual * 100, 0) }}% a.a. (Tesouro IPCA+, líquido)</td>{% for c in casos %}<td>R$ {{ br(c.vpl_tesouro, 0) }}</td>{% endfor %}</tr>
+                <tr><td>VPL a {{ br(resultado.poupanca_real_anual * 100, 2) }}% a.a. (poupança)</td>{% for c in casos %}<td>{{ '-' if c.vpl_poupanca <= -0.5 }}R$ {{ br(c.vpl_poupanca | abs, 0) }}</td>{% endfor %}</tr>
+                <tr><td>VPL a {{ br(resultado.tesouro_real_anual * 100, 0) }}% a.a. (Tesouro IPCA+, líquido)</td>{% for c in casos %}<td>{{ '-' if c.vpl_tesouro <= -0.5 }}R$ {{ br(c.vpl_tesouro | abs, 0) }}</td>{% endfor %}</tr>
                 <tr><td>Payback simples (com manutenção)</td>{% for c in casos %}<td>{{ (br(c.payback_meses, 1) ~ " meses") if c.payback_meses <= 300 else "acima de 25 anos" }}</td>{% endfor %}</tr>
                 <tr><td>Payback descontado (poupança)</td>{% for c in casos %}<td>{{ (br(c.payback_descontado_poupanca, 1) ~ " meses") if c.payback_descontado_poupanca <= 300 else "acima de 25 anos" }}</td>{% endfor %}</tr>
-                <tr><td>Lucro em 25 anos, sem desconto</td>{% for c in casos %}<td>R$ {{ br(c.lucro, 0) }}</td>{% endfor %}</tr>
+                <tr><td>Lucro em 25 anos, sem desconto</td>{% for c in casos %}<td>{{ '-' if c.lucro <= -0.5 }}R$ {{ br(c.lucro | abs, 0) }}</td>{% endfor %}</tr>
             </table>
             </div>
             <p class="nota-fonte">Fluxo mensal em dinheiro de hoje: economia na conta, menos a manutenção e a troca do inversor, desde o mês da simulação. A explicação de cada indicador está na página <a href="/metodologia">Metodologia</a>.</p>
