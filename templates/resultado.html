@@ -259,7 +259,7 @@
     </div>
     {%- elif resultado.aviso_tarifa_conta == "baixa" %}
     <div class="aviso-destaque" id="aviso-tarifa-baixa" style="margin-bottom: 20px;">
-        <p>⚠️ <strong>Confira sua conta:</strong> por ela, cada kWh custaria só R$ {{ br(resultado.tarifa_calculada) }}, menos do que {{ quem_cobra }}. Talvez falte um zero no valor ou sobre um no consumo. Se a sua conta tem tarifa social ou desconto, este resultado não vale para você.</p>
+        <p>⚠️ <strong>Confira sua conta:</strong> por ela, cada kWh custaria só R$ {{ br(resultado.tarifa_calculada) }}, menos do que {{ quem_cobra }}. {% if resultado.tarifa_calculada < TARIFA_BAIXA_DEMAIS %}Talvez falte um zero no valor ou sobre um no consumo.{% else %}Confira o valor e o consumo.{% endif %} Se a sua conta tem tarifa social ou desconto, este resultado não vale para você.</p>
     </div>
     {%- endif %}
     {%- elif resultado.tarifa_calculada > TARIFA_FORA_DO_COMUM %}
