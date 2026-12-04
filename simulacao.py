@@ -221,6 +221,33 @@ def _numero(valor, casas=2):
     return f"{valor:.{casas}f}".replace(".", ",")
 
 
+# REVISAO DO SITE COM 2 AGENTES, I4 (04/12/2026): a mensagem do consumo baixo
+# que nao se paga mostrava centavos ("R$ 5.796,80"). Agora usa o mesmo
+# arredondamento do "Resumo rapido" (centena de reais, como o centenas() do
+# resultado.html: meio para cima). So formatacao de texto: nenhuma conta muda.
+def _inteiro(valor):
+    """Inteiro com ponto de milhar: 5800 -> '5.800'."""
+    return f"{int(valor):,d}".replace(",", ".")
+
+
+def _centenas(valor):
+    """Arredonda para a centena de reais (meio para cima), como o
+    centenas() do resultado.html."""
+    return _inteiro(int(valor / 100 + 0.5) * 100)
+
+
+def _par_cerca(menor, maior):
+    """Dois valores que a mensagem compara ('a economia somaria X, e o
+    sistema custaria Y'): usa a centena; se a centena deixar os dois
+    iguais, usa o real inteiro; se ainda ficarem iguais, os centavos.
+    Assim o arredondamento nunca apaga a diferenca que a frase afirma."""
+    for formato in (_centenas, lambda v: _inteiro(int(v + 0.5)), _reais):
+        a, b = formato(menor), formato(maior)
+        if a != b:
+            return a, b
+    return _reais(menor), _reais(maior)
+
+
 # ---------------------------------------------------------------------
 # Quando um servico de fora nao responde (passo 6, 01/10/2026)
 # ---------------------------------------------------------------------
@@ -1214,7 +1241,7 @@ def _simular_uma_vez(cidade, consumo_medio_kwh, valor_fatura_reais,
                         < economia_media_mensal - 0.005)
         sistema = (f"A simulação indicaria {n_paineis} "
                    f"{'painel' if n_paineis == 1 else 'painéis'} "
-                   f"({_numero(pot_instalada)} kWp) por cerca de R$ {_reais(custo_total)}")
+                   f"({_numero(pot_instalada)} kWp) por cerca de R$ {_centenas(custo_total)}")
         if tarifa <= fio_b:
             # REVISAO GERAL, PARTE 1 (07/10/2026), achado 2: tarifa que nao
             # passa do proprio Fio B so acontece com conta digitada errada (ou
@@ -1236,27 +1263,52 @@ def _simular_uma_vez(cidade, consumo_medio_kwh, valor_fatura_reais,
                 f"mesma conta de luz e se o campo das cobranças que não são energia "
                 f"não recebeu o valor da conta inteira.")
         else:
+            # REVISAO DO SITE COM 2 AGENTES, I4 (04/12/2026), decisao da aluna:
+            # sem centavos; no lugar de "sobra menos", a economia de 25 anos
+            # contra o gasto de 25 anos (preco + manutencao + troca do
+            # inversor), numa conta so; sem artigos de lei no meio (estao na
+            # Metodologia); e, quando a ligacao nao foi informada, dizer qual
+            # supusemos e sugerir informa-la - com 80 kWh, a monofasica se
+            # paga nas cidades testadas (Curitiba, Guaira, Manaus, Campinas).
+            if economia_media_mensal >= 0.5:
+                economia_txt = _inteiro(int(economia_media_mensal + 0.5))
+            else:
+                economia_txt = _reais(economia_media_mensal)
+            economia_25_txt, gasto_25_txt = _par_cerca(acumulado_25,
+                                                       custo_total + custos_25)
+            nome_ligacao_usada = NOME_LIGACAO_NA_TELA.get(tipo_ligacao_usado,
+                                                          tipo_ligacao_usado)
+            if tipo_ligacao_informado:
+                frase_ligacao = (f" Na ligação {nome_ligacao_usada}, esse mínimo "
+                                 f"equivale a {piso_disponibilidade_kwh:.0f} kWh.")
+            else:
+                frase_ligacao = (f" Consideramos ligação {nome_ligacao_usada}, com "
+                                 f"mínimo de {piso_disponibilidade_kwh:.0f} kWh, porque "
+                                 f"o tipo não foi informado.")
+                piso_mono = piso_disponibilidade("monofasica")["piso_kwh"]
+                if piso_mono < piso_disponibilidade_kwh:
+                    frase_ligacao += (f" Se a sua for monofásica, o mínimo é de "
+                                      f"{piso_mono:.0f} kWh e o resultado pode mudar: "
+                                      f"informe a ligação no formulário e simule de novo.")
             mensagem = (
                 f"Com um consumo de {consumo_medio_kwh:.0f} kWh por mês, um sistema "
                 f"solar conectado à rede não chega a se pagar. {sistema}, com "
-                f"economia de cerca de R$ {_reais(economia_media_mensal)} por mês hoje"
+                f"economia de cerca de R$ {economia_txt} por mês hoje"
                 + (", que diminui nos próximos anos" if economia_cai else "")
-                + f". Somada em {VIDA_UTIL_MODULOS_ANOS} anos, que é a "
-                f"garantia de desempenho dos próprios painéis, a economia chegaria "
-                f"a cerca de R$ {_reais(acumulado_25)}; tirando a manutenção e uma "
-                f"troca do inversor (cerca de R$ {_reais(custos_25)}), sobra menos "
-                f"do que o sistema custa. "
+                + f". Em {VIDA_UTIL_MODULOS_ANOS} anos, que é a garantia de "
+                f"desempenho dos próprios painéis, a economia somaria cerca de "
+                f"R$ {economia_25_txt}, e o sistema custaria cerca de "
+                f"R$ {gasto_25_txt} nesse tempo, contando a manutenção e uma "
+                f"troca do inversor. "
                 + (
                     # CORRECAO (auditoria de 23/09/2026): o motivo so e o
                     # custo de disponibilidade quando ele de fato limitou a
                     # compensacao (piso_anual_kwh > 0). Antes a mensagem
                     # culpava o minimo em qualquer caso.
                     f"O motivo é o valor mínimo que a distribuidora cobra todo "
-                    f"mês de qualquer conta, equivalente a {piso_disponibilidade_kwh:.0f} kWh "
-                    f"(arts. 291 e 655-I da Resolução ANEEL nº 1.000/2021): em consumo "
-                    f"baixo, a conta com os painéis já chega a esse mínimo e não desce "
-                    f"mais, o que limita a economia possível, enquanto o custo de "
-                    f"projeto, instalação e homologação quase não diminui."
+                    f"mês de qualquer conta: com os painéis, a conta logo chega a "
+                    f"esse mínimo e não desce mais, enquanto o custo de projeto e "
+                    f"instalação quase não diminui." + frase_ligacao
                     if piso_anual_kwh > 0 else
                     f"O motivo é que cada kWh compensado economiza pouco: pela conta "
                     f"que você informou, a tarifa é de R$ {_numero(tarifa)}/kWh, e "
