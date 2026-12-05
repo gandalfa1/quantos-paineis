@@ -989,7 +989,7 @@
                     {% if usa_na_hora %}Energia que volta da rede como desconto{% else %}Energia que de fato abate sua conta{% endif %}
                     <span class="tip">
                         <button type="button" class="tip-btn" aria-label="Por que não é toda a energia gerada?">i</button>
-                        <span class="tip-bubble">{% if usa_na_hora %}A parte da geração que vai para a rede e volta como desconto.{% else %}Só esta parte da geração vira desconto na conta.{% endif %}{% if resultado.arranjo_subiu_pelo_minimo_eletrico %} O menor sistema que funciona já gera mais do que a conta consegue abater.{% else %} Como não existe meio painel, o sistema costuma gerar um pouco a mais.{% endif %} A sobra vira crédito, que expira em 60 meses se não houver consumo para abater.{% if resultado.piso_anual_kwh and resultado.piso_anual_kwh > 0 %} E a conta não pode ficar abaixo do mínimo da distribuidora (linha seguinte).{% endif %}</span>
+                        <span class="tip-bubble">{% if usa_na_hora %}A parte da geração que vai para a rede e volta como desconto.{% else %}Só esta parte da geração vira desconto na conta.{% endif %}{% if resultado.arranjo_subiu_pelo_minimo_eletrico %} O menor sistema que funciona já gera mais do que a conta consegue abater.{% else %} Como não existe meio painel, o sistema costuma gerar mais do que a conta abate.{% endif %} A sobra vira crédito, que expira em 60 meses se não houver consumo para abater.{% if resultado.piso_anual_kwh and resultado.piso_anual_kwh > 0 %} E a conta não pode ficar abaixo do mínimo da distribuidora (linha seguinte).{% endif %}</span>
                     </span>
                 </span>
                 <span class="valor">{{ br(resultado.energia_compensavel_anual_kwh, 0) }} kWh/ano</span>
@@ -1012,7 +1012,7 @@
                     Excedente de geração (não vira economia)
                     <span class="tip">
                         <button type="button" class="tip-btn" aria-label="O que acontece com essa energia?">i</button>
-                        <span class="tip-bubble">Energia gerada a mais do que a casa consome no ano. Vira crédito, mas, sem consumo para abater, tende a expirar sem virar dinheiro.{% if resultado.arranjo_subiu_pelo_minimo_eletrico %} Aqui não há como evitá-la: um sistema menor não funcionaria.{% else %} Ela vem do arredondamento para cima e serve de folga para o desgaste e a sujeira dos painéis: com um painel a menos, o sistema às vezes se paga antes, mas em 25 anos quase sempre economiza menos.{% endif %}</span>
+                        <span class="tip-bubble">Energia gerada a mais do que a casa consome no ano. Vira crédito, mas, sem consumo para abater, tende a expirar sem virar dinheiro.{% if resultado.arranjo_subiu_pelo_minimo_eletrico %} Aqui não há como evitá-la: um sistema menor não funcionaria.{% else %} Ela vem do arredondamento para cima e serve de folga para o desgaste dos painéis: com um painel a menos, o sistema às vezes se paga antes, mas em 25 anos quase sempre economiza menos.{% endif %}</span>
                     </span>
                 </span>
                 <span class="valor">{{ br(resultado.excedente_anual_kwh, 0) }} kWh/ano (+{{ br(resultado.excedente_percentual, 1) }}%)</span>
