@@ -306,7 +306,7 @@
                 {#- (revisao geral, parte 3, 07/10/2026) "vale a pena?": para comparar, o prazo da
                     garantia de desempenho dos paineis (25 anos, Pinho e Galdino, 2014 - o mesmo
                     criterio da guarda do retorno no calculo.py). -#}
-                <span class="resumo-garantia">a garantia dos painéis é de 25 anos</span>
+                <span class="resumo-garantia">garantia de geração dos painéis: 25 anos</span>
             </div>
         </div>
         <p class="resumo-aviso">⚠️ Simulação educativa — não substitui um projeto elétrico assinado por um profissional habilitado.</p>
@@ -1233,7 +1233,7 @@
         <h2><span class="divider-dot"></span>No longo prazo (25 anos)</h2>
         {#- (04/11/2026, pedido da aluna: texto que o leigo entenda; sem "sobram",
             sem "pelo menos": a economia e os gastos lado a lado.) -#}
-        <p class="lead">Somando os 25 anos de garantia dos painéis, com os preços de hoje:</p>
+        <p class="lead">Somando os 25 anos da garantia de geração dos painéis, com os preços de hoje:</p>
         <table class="conta-25">
             <tr class="total"><td>Economia na conta de luz</td><td class="v">R$ {{ br(principal.economia, 0) }}</td></tr>
             <tr class="grupo"><td>Gastos no mesmo período</td><td class="v">R$ {{ br(resultado.custo_total_sistema + principal.custos, 0) }}</td></tr>
@@ -1497,7 +1497,7 @@
             y += 118;
         }
         ctx.fillStyle = CINZA;
-        escrever(ctx, 'A garantia dos painéis é de 25 anos.', M, y + 50, 400, 30, 'Inter', util);
+        escrever(ctx, 'Garantia de geração dos painéis: 25 anos.', M, y + 50, 400, 30, 'Inter', util);
 
         ctx.fillStyle = '#fff';
         escrever(ctx, 'Faça a sua, grátis: quantospaineis.com.br', M, H - 100, 700, 38, 'Inter', util);

@@ -1296,7 +1296,7 @@ def _simular_uma_vez(cidade, consumo_medio_kwh, valor_fatura_reais,
                 f"economia de cerca de R$ {economia_txt} por mês hoje"
                 + (", que diminui nos próximos anos" if economia_cai else "")
                 + f". Em {VIDA_UTIL_MODULOS_ANOS} anos, que é a garantia de "
-                f"desempenho dos próprios painéis, a economia somaria cerca de "
+                f"geração dos próprios painéis, a economia somaria cerca de "
                 f"R$ {economia_25_txt}, e o sistema custaria cerca de "
                 f"R$ {gasto_25_txt} nesse tempo, contando a manutenção e uma "
                 f"troca do inversor. "
