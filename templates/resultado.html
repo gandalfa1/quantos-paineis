@@ -1022,7 +1022,7 @@
         <p class="nota-fonte">
             Regras usadas: Lei nº 14.300/2022 e Resolução ANEEL nº 1.000/2021
             {%- if resultado.fio_b_informado_na_chamada %}; taxa pelo uso da rede de R$ {{ br(resultado.valor_fio_b_por_kwh, 4) }}/kWh, informada na simulação
-            {%- elif resultado.fio_b_estado_identificado %}; tarifa da {{ resultado.fio_b_distribuidora_referencia }} publicada pela ANEEL ({% if resultado.fio_b_vigencia_fim %}em vigor até {{ resultado.fio_b_vigencia_fim }}{% else %}vigente em {{ resultado.fio_b_data_referencia }}{% endif %})
+            {%- elif resultado.fio_b_estado_identificado %}; taxa pelo uso da rede da {{ resultado.fio_b_distribuidora_referencia }} (tabela da ANEEL {% if resultado.fio_b_vigencia_fim %}válida até {{ resultado.fio_b_vigencia_fim }}{% else %}vigente em {{ resultado.fio_b_data_referencia }}{% endif %})
             {%- endif %}.{% if resultado.fio_b_estado_identificado and resultado.fio_b_origem == "estado" %} Usamos a distribuidora da capital do estado; se a sua for outra, o resultado muda.{% endif %} Detalhes na <a href="/metodologia">Metodologia</a>.
         </p>
         {% if resultado.simultaneidade_fracao is defined %}
@@ -1069,13 +1069,13 @@
         {%- endif %}
         {%- if resultado.fio_b_vigencia_expirada %}
         <div class="aviso-destaque">
-            <p><strong>Atenção: o período de vigência da tarifa usada já terminou.</strong></p>
+            <p><strong>Atenção: a tabela da taxa pelo uso da rede {% if resultado.fio_b_estado_identificado %}desta distribuidora{% else %}usada no cálculo{% endif %} venceu.</strong></p>
             <details class="nota-mais">
             <summary>Entenda</summary>
-            <div><p>{% if resultado.fio_b_vigencia_fim %}Ele valia até {{ resultado.fio_b_vigencia_fim }} e{% else %}A tabela usada pelo cálculo{% endif %}
+            <div><p>{% if resultado.fio_b_vigencia_fim %}Ela valia até {{ resultado.fio_b_vigencia_fim }}, e{% else %}Ela{% endif %}
             {% if resultado.fio_b_estado_identificado %}a distribuidora já deve ter passado por reajuste{% else %}já tem valores reajustados depois da data de referência{% endif %}.
-            Como os reajustes costumam aumentar essa taxa, a economia e o tempo de retorno
-            mostrados aqui tendem a estar um pouco otimistas. O valor atualizado está no
+            Como o reajuste costuma aumentar essa taxa, a economia e o tempo de retorno
+            mostrados aqui tendem a estar um pouco otimistas. O valor novo está no
             Portal de Dados Abertos da ANEEL, no conjunto Componentes Tarifárias.</p></div>
             </details>
         </div>
