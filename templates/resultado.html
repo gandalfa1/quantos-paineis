@@ -1153,7 +1153,7 @@
             <text class="nota-curva forte" x="{{ xr + 8 }}" y="{{ yr + 15 }}">se paga em {{ resultado.retorno_por_ano[-1].ano }}</text>
             {%- endif %}
             {%- for l in sa %}{% set xa = gx(l.mes_fim - l.meses) | float %}
-            <rect class="faixa-ano" x="{{ xa }}" y="{{ gy0 }}" width="{{ '%.1f' | format(gx(l.mes_fim) | float - xa) }}" height="{{ gy1 - gy0 }}"><title>Fim de {{ l.ano }}: {{ rotulo(l.saldo) if l.saldo | abs >= 1000 else ("R$ " ~ br(l.saldo, 0)) }}{% if sap %} (se a regra de 2029 pesar mais: {{ rotulo(sap[loop.index0].saldo) if sap[loop.index0].saldo | abs >= 1000 else ("R$ " ~ br(sap[loop.index0].saldo, 0)) }}){% endif %}</title></rect>
+            <rect class="faixa-ano" x="{{ xa }}" y="{{ gy0 }}" width="{{ '%.1f' | format(gx(l.mes_fim) | float - xa) }}" height="{{ gy1 - gy0 }}"><title>Fim de {{ l.ano }}: {{ rotulo(l.saldo) if l.saldo | abs >= 1000 else (("−" if l.saldo <= -0.5 else "") ~ "R$ " ~ br(l.saldo | abs, 0)) }}{% if sap %} (se a regra de 2029 pesar mais: {{ rotulo(sap[loop.index0].saldo) if sap[loop.index0].saldo | abs >= 1000 else (("−" if sap[loop.index0].saldo <= -0.5 else "") ~ "R$ " ~ br(sap[loop.index0].saldo | abs, 0)) }}){% endif %}</title></rect>
             {%- endfor %}
         </svg>
         <details class="nota-mais">
