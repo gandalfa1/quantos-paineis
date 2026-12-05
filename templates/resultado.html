@@ -434,7 +434,7 @@
                 <span class="valor">{{ resultado.inversor_modelo }} (família {{ resultado.inversor_familia }})</span>
             </li>
             {% endif %}
-        </ul>{% if area_telhado and medida_painel and resultado.numero_paineis %}{% set area_paineis = (resultado.numero_paineis * medida_painel[0] * medida_painel[1]) | round(1) %}{% if area_paineis > area_telhado %}<p class="hint-fonte aviso-area">⚠️ <strong>Não cabe:</strong> os painéis ocupam {{ br(area_paineis, 1) }} m², e a área livre que você informou é de {{ br(area_telhado, 0 if area_telhado == (area_telhado | round) else (1 if (area_telhado * 10) == (area_telhado * 10) | round else 2)) }} m². Converse com o instalador.</p>{% else %}<p class="hint-fonte">Os painéis ocupam {{ br(area_paineis, 1) }} m² dos {{ br(area_telhado, 0 if area_telhado == (area_telhado | round) else (1 if (area_telhado * 10) == (area_telhado * 10) | round else 2)) }} m² que você informou. O telhado precisa de um pouco mais, para as bordas: confirme com o instalador.</p>{% endif %}{% endif %}{% if not resultado.inversores_por_tensao and resultado.potencia_inversor_kw > 5 and resultado.potencia_inversor_kw <= 10 %}<p class="hint-fonte">Um sistema deste tamanho pode precisar de um padrão de entrada maior. Confirme com a distribuidora.</p>{% endif %}{% if resultado.inversores_por_tensao %}
+        </ul>{% if area_telhado and medida_painel and resultado.numero_paineis %}{% set area_paineis = (resultado.numero_paineis * medida_painel[0] * medida_painel[1]) | round(1) %}{% if area_paineis > area_telhado %}<p class="hint-fonte aviso-area">⚠️ <strong>Não cabe:</strong> os painéis ocupam {{ br(area_paineis, 1) }} m², e a área livre que você informou é de {{ br(area_telhado, 0 if area_telhado == (area_telhado | round) else (1 if (area_telhado * 10) == (area_telhado * 10) | round else 2)) }} m². Converse com o instalador.</p>{% else %}<p class="hint-fonte">Os painéis ocupam {{ br(area_paineis, 1) }} m² dos {{ br(area_telhado, 0 if area_telhado == (area_telhado | round) else (1 if (area_telhado * 10) == (area_telhado * 10) | round else 2)) }} m² que você informou. O telhado precisa de um pouco mais, para as bordas: confirme com o instalador.</p>{% endif %}{% endif %}{% if not resultado.inversores_por_tensao and resultado.potencia_inversor_kw > 5 and resultado.potencia_inversor_kw <= 10 %}<p class="hint-fonte">Um sistema deste tamanho pode precisar de um padrão de entrada (caixa do medidor e disjuntor geral) maior. Confirme com a distribuidora.</p>{% endif %}{% if resultado.inversores_por_tensao %}
         {#- FASE 4, B4 "SO INFORMAR" (18/11/2026), na MESMA linha do </ul> para as
             telas antigas nao mudarem: (1) aviso "Nao cabe" quando a area livre do
             telhado (campo opcional, so na tela, nao vai ao motor) e menor que a
@@ -1207,7 +1207,7 @@
             </li>
             <li>
                 <span>
-                    Instalação, projeto e homologação
+                    Instalação, projeto e liberação pela distribuidora
                     <span class="tip">
                         <button type="button" class="tip-btn" aria-label="O que está incluído aqui?">i</button>
                         <span class="tip-bubble">Mão de obra, projeto elétrico com ART (a responsabilidade técnica do engenheiro) e o pedido à distribuidora até o sistema ser ligado. Em sistemas pequenos, pode custar mais que o material.</span>
@@ -1219,7 +1219,7 @@
         <p class="nota-fonte">
             Fonte: {{ textos_do_motor.get(resultado.referencia_precos, resultado.referencia_precos) }}. Preço médio nacional de
             sistemas instalados: R$ {{ br(resultado.custo_por_wp) }} por Wp neste porte. Não inclui diferenças
-            regionais nem obras extras, como trocar o padrão de entrada ou reforçar o telhado.
+            regionais nem obras extras, como trocar o padrão de entrada (caixa do medidor e disjuntor geral) ou reforçar o telhado.
         </p>
         </details>
     </div>
