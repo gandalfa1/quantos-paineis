@@ -613,7 +613,7 @@
                 </ul>{% if resultado.inversores_por_tensao %}
                 <p>Os números acima são os do inversor para rede de {{ resultado.inversores_por_tensao[0].tensao_rede }} ({{ resultado.inversores_por_tensao[0].modelo }}). {% for inv in resultado.inversores_por_tensao[1:] %}O de {{ inv.tensao_rede }} ({{ inv.modelo }}) também passou nas quatro verificações, com fileiras de {{ inv.laudo.modulos_por_string | join(" + ") }} painéis. {% endfor %}{% set ns = namespace(paralelo=false) %}{% for inv in resultado.inversores_por_tensao %}{% if (inv.laudo.mppts_usados or []) | selectattr("strings", "gt", 1) | list %}{% set ns.paralelo = true %}{% endif %}{% endfor %}{% if ns.paralelo %}Quando duas fileiras dividem a mesma entrada do inversor, as correntes delas se somam, e é a soma que a plataforma compara com o limite.{% endif %}</p>{% endif %}
                 {% if resultado.modulo_escolhido_pela_plataforma %}
-                <p><strong>Por que este painel.</strong> Entre os que passam, a plataforma escolhe o de menor corrente, que é o que mais limita a ligação com o inversor.</p>
+                <p><strong>Por que este painel.</strong> Entre os que passam, a plataforma escolhe o de menor corrente, porque ele deixa mais folga nos limites do inversor.</p>
                 {% endif %}
                 {% if resultado.modulos_descartados %}
                 <p><strong>Painéis testados e descartados para o seu caso:</strong></p>
