@@ -959,9 +959,9 @@ def _simular_uma_vez(cidade, consumo_medio_kwh, valor_fatura_reais,
         reprovado = arranjos[0]
         comercial = reprovado.get("inversor_comercial") or {}
         return {
-            "erro": (f"Com a placa {CATALOGO_MODULOS[placa]['nome']}, não encontramos um "
+            "erro": (f"Com o painel {CATALOGO_MODULOS[placa]['nome']}, não encontramos um "
                      f"inversor que funcione num sistema deste tamanho. Volte e escolha "
-                     f"outra placa."),
+                     f"outro painel."),
             "inviavel": True,
             "motivo_inviabilidade": "placa_nao_serve",
             "motivo_tecnico": reprovado["motivo"],
