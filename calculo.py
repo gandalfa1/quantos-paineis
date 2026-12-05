@@ -2505,7 +2505,7 @@ CATALOGO_MODULOS = {
     "jinko_600": {
         "nome": "Jinko Tiger Neo JKM600N-72HL4-V",
         "fabricante": "Jinko Solar",
-        "fonte": "datasheet F5C1-EN, janeiro/2024",
+        "fonte": "folha F5C1-EN, janeiro/2024",
         "formato_celula_mm": 182,
         "potencia_wp": 600,
         "vmp": 44.06, "imp": 13.62, "voc": 52.95, "isc": 14.25,
@@ -2514,7 +2514,7 @@ CATALOGO_MODULOS = {
     "trina_550": {
         "nome": "Trina Vertex TSM-DE19 550 Wp",
         "fabricante": "Trina Solar",
-        "fonte": "datasheet 2023",
+        "fonte": "folha de 2023",
         "formato_celula_mm": 210,
         "potencia_wp": 550,
         "vmp": 31.6, "imp": 17.40, "voc": 37.9, "isc": 18.52,
@@ -2523,7 +2523,7 @@ CATALOGO_MODULOS = {
     "trina_670": {
         "nome": "Trina Vertex TSM-DE21 670 Wp",
         "fabricante": "Trina Solar",
-        "fonte": "datasheet 2021",
+        "fonte": "folha de 2021",
         "formato_celula_mm": 210,
         "potencia_wp": 670,
         "vmp": 38.2, "imp": 17.55, "voc": 46.1, "isc": 18.62,

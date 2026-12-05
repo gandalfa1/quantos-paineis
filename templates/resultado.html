@@ -58,7 +58,7 @@
 {% set motivos_descarte = {
     "corrente_de_curto_acima_do_limite": "a corrente de curto-circuito deste painel passa do limite de segurança dos inversores desse porte",
     "corrente_de_operacao_acima_do_limite": "a corrente de operação deste painel passa da tolerância adotada para os inversores desse porte",
-    "tensao_a_frio_acima_do_limite": "em dias frios, a tensão do arranjo passaria do máximo que o inversor suporta",
+    "tensao_a_frio_acima_do_limite": "em dias frios, a tensão da fileira passaria do máximo que o inversor suporta",
     "arranjo_maior_que_as_entradas_do_inversor": "os painéis necessários não cabem nas entradas dos inversores desse porte",
     "sem_modelo_no_degrau": "não há inversor de referência desse porte para este painel",
     "sem_configuracao_valida": "não existe forma de ligar esses painéis que passe nas verificações",
@@ -412,7 +412,7 @@
                     Área mínima ocupada pelos painéis
                     <span class="tip">
                         <button type="button" class="tip-btn" aria-label="O que é a área mínima?">i</button>
-                        <span class="tip-bubble">Só a área dos painéis ({{ resultado.numero_paineis }} {{ "painel" if resultado.numero_paineis == 1 else "painéis" }} de {{ br(medida_painel[0]) }} m × {{ br(medida_painel[1]) }} m). O telhado precisa de mais: espaço nas bordas e, numa laje com os painéis em fileiras inclinadas, cerca de 1,4 vez essa área, para uma fileira não fazer sombra na outra (estudo do NREL). Quem define o espaço real é o instalador.</span>
+                        <span class="tip-bubble">Só a área dos painéis ({{ resultado.numero_paineis }} {{ "painel" if resultado.numero_paineis == 1 else "painéis" }} de {{ br(medida_painel[0]) }} m × {{ br(medida_painel[1]) }} m). O telhado precisa de mais: espaço nas bordas e, numa laje com os painéis em fileiras inclinadas, cerca de 1,4 vez essa área, para uma fileira não fazer sombra na outra (estudo do NREL, laboratório de energia dos EUA). Quem define o espaço real é o instalador.</span>
                     </span>
                 </span>
                 <span class="valor">{{ br(resultado.numero_paineis * medida_painel[0] * medida_painel[1], 1) }} m²</span>
@@ -554,7 +554,7 @@
                     <span class="valor">{{ br(resultado.hsp_medio_anual) }} h/dia</span>
                 </li>
             </ul>
-            <p class="hint-fonte">As potências de inversor seguem a grade {{ textos_do_motor.get(resultado.fabricante_referencia_inversor, resultado.fabricante_referencia_inversor) }}; outras marcas vendem degraus diferentes.</p>
+            <p class="hint-fonte">As potências de inversor seguem os tamanhos da {{ textos_do_motor.get(resultado.fabricante_referencia_inversor, resultado.fabricante_referencia_inversor) }}; outras marcas vendem tamanhos diferentes.</p>
         </details>
 
         {#- Caminho que o site NAO percorre: so acontece quando um caso de
@@ -603,11 +603,11 @@
                         <span class="valor">{% if resultado.arranjo_excesso_corrente > 0 %}{{ br(resultado.arranjo_excesso_corrente * 100) }}% acima{% else %}{{ br(-resultado.arranjo_excesso_corrente * 100) }}% abaixo{% endif %} — {{ "aprovada" if laudo.verificacao_2_corrente_entrada else "reprovada" }}</span>
                     </li>
                     <li>
-                        <span>Tensão máxima do arranjo no frio ({{ br(resultado.temperatura_minima_projeto_c, 0) }} °C na célula), contra o máximo do inversor</span>
+                        <span>Tensão máxima da fileira no frio ({{ br(resultado.temperatura_minima_projeto_c, 0) }} °C na célula), contra o máximo do inversor</span>
                         <span class="valor">{{ br(resultado.arranjo_tensao_maxima_a_frio_v, 1) }} V — {{ "aprovada" if laudo.verificacao_3_tensao_maxima else "reprovada" }}</span>
                     </li>
                     <li>
-                        <span>Tensão de trabalho do arranjo, do calor ({{ br(resultado.temperatura_maxima_celula_c, 0) }} °C) ao frio ({{ br(resultado.temperatura_minima_projeto_c, 0) }} °C), dentro da faixa do inversor</span>
+                        <span>Tensão de trabalho da fileira, do calor ({{ br(resultado.temperatura_maxima_celula_c, 0) }} °C) ao frio ({{ br(resultado.temperatura_minima_projeto_c, 0) }} °C), dentro da faixa do inversor</span>
                         <span class="valor">{{ br(resultado.arranjo_tensao_mpp_a_quente_v, 1) }} a {{ br(resultado.arranjo_tensao_mpp_a_frio_v, 1) }} V — {{ "aprovada" if laudo.verificacao_4_tensao_minima else "reprovada" }}</span>
                     </li>
                 </ul>{% if resultado.inversores_por_tensao %}
@@ -616,14 +616,14 @@
                 <p><strong>Por que este painel.</strong> Entre os que passam, a plataforma escolhe o de menor corrente, porque ele deixa mais folga nos limites do inversor.</p>
                 {% endif %}
                 {% if resultado.modulos_descartados %}
-                <p><strong>Painéis testados e descartados para o seu caso:</strong></p>
+                <p><strong>Painéis descartados na escolha automática:</strong></p>
                 <ul class="descartados">
                     {% for d in resultado.modulos_descartados %}
                     <li>{{ d.modelo }} (célula de {{ d.formato_celula_mm }} mm): {{ motivos_descarte.get(d.motivo, d.motivo) }}.</li>
                     {% endfor %}
                 </ul>
                 {% endif %}
-                <p class="hint-fonte">Dados do painel: {{ resultado.modulo_fabricante }}, {{ resultado.modulo_fonte_datasheet }}. {% if resultado.modulo_celula_retangular %}Célula retangular.{% else %}Célula de {{ resultado.modulo_formato_celula_mm }} mm.{% endif %}{% if resultado.modulo_bifacial %} Painel bifacial: a geração conta só a frente; a verificação elétrica usa a corrente com o verso recebendo luz (BNPI, da folha do fabricante).{% endif %}</p>
+                <p class="hint-fonte">Dados do painel: {{ resultado.modulo_fabricante }}, {{ resultado.modulo_fonte_datasheet }}. {% if resultado.modulo_celula_retangular %}Célula retangular.{% else %}Célula de {{ resultado.modulo_formato_celula_mm }} mm.{% endif %}{% if resultado.modulo_bifacial %} Painel bifacial: a geração conta só a frente; a verificação elétrica usa a corrente da folha do fabricante com o verso recebendo luz.{% endif %}</p>
             </div>
         </details>
         {% endif %}
@@ -1162,7 +1162,7 @@
             <table class="tabela-geracao tabela-retorno">
                 <tr>
                     <th>Ano</th>
-                    <th>Cobrança pelo uso da rede</th>
+                    <th>Parte da taxa cobrada</th>
                     <th>Economia no ano (R$)</th>
                     <th>Manutenção (R$)</th>
                     <th>Saldo (R$)</th>
@@ -1184,10 +1184,10 @@
 
         {% if resultado.custo_fora_da_faixa_medida %}
         <div class="aviso-destaque">
-            <p><strong>Atenção ao tamanho deste sistema.</strong> <strong>Peça orçamento a pelo menos três empresas antes de decidir.</strong></p>
+            <p><strong>Sistema pequeno: o preço é uma estimativa nossa.</strong> <strong>Peça orçamento a pelo menos três empresas antes de decidir.</strong></p>
             <details class="nota-mais">
             <summary>Entenda</summary>
-            <div><p>Abaixo de 2 kWp quase não há vendas, e a pesquisa de preços não mede esse porte: o valor é uma estimativa nossa. Sistemas muito pequenos costumam custar caro por painel e demorar mais para se pagar.</p></div>
+            <div><p>Abaixo de 2 kWp quase não há vendas, e a pesquisa de preços não mede esse porte. Sistemas muito pequenos costumam custar caro por painel e demorar mais para se pagar.</p></div>
             </details>
         </div>
         {% endif %}
@@ -1376,7 +1376,7 @@
         e o nome da distribuidora mostrados aqui sao "Produced Work" da licenca, e
         a secao 4.3 pede um aviso dizendo de onde veio e qual e a licenca, com
         link. Ver dados-ANEEL-LICENCA.txt. #}
-    <p class="rodape rodape-creditos">Irradiação solar: projeto POWER (Prediction Of Worldwide Energy Resources) do NASA Langley Research Center, financiado pela NASA Earth Science Division — <a href="https://power.larc.nasa.gov/" target="_blank" rel="noopener">power.larc.nasa.gov</a>, licença CC BY 4.0. Municípios e localização das sedes: IBGE/DGC, Base Cartográfica Contínua do Brasil, escala 1:250.000 (BC250); <a href="https://github.com/kelvins/municipios-brasileiros" target="_blank" rel="noopener">municipios-brasileiros</a> (licença MIT); <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> (CC0).{% if resultado and resultado.fonte_do_sol == "nasa_power" %} Localização: dados © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, licença ODbL.{% endif %} Fio B e distribuidoras: contém informações dos conjuntos <a href="https://dadosabertos.aneel.gov.br/dataset/componentes-tarifarias" target="_blank" rel="noopener">Componentes Tarifárias</a>, <a href="https://dadosabertos.aneel.gov.br/dataset/indqual-municipio" target="_blank" rel="noopener">IndQual Município</a> e <a href="https://dadosabertos.aneel.gov.br/dataset/indicadores-coletivos-de-continuidade-dec-e-fec" target="_blank" rel="noopener">Indicadores Coletivos de Continuidade</a>, da ANEEL, disponibilizados sob a licença <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>.</p>
+    <p class="rodape rodape-creditos">Irradiação solar: projeto POWER (Prediction Of Worldwide Energy Resources) do NASA Langley Research Center, financiado pela NASA Earth Science Division — <a href="https://power.larc.nasa.gov/" target="_blank" rel="noopener">power.larc.nasa.gov</a>, licença CC BY 4.0. Municípios e localização das sedes: IBGE/DGC, Base Cartográfica Contínua do Brasil, escala 1:250.000 (BC250); <a href="https://github.com/kelvins/municipios-brasileiros" target="_blank" rel="noopener">municipios-brasileiros</a> (licença MIT); <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> (CC0).{% if resultado and resultado.fonte_do_sol == "nasa_power" %} Localização: dados © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, licença ODbL.{% endif %} Taxa pelo uso da rede (Fio B) e distribuidoras: contém informações dos conjuntos <a href="https://dadosabertos.aneel.gov.br/dataset/componentes-tarifarias" target="_blank" rel="noopener">Componentes Tarifárias</a>, <a href="https://dadosabertos.aneel.gov.br/dataset/indqual-municipio" target="_blank" rel="noopener">IndQual Município</a> e <a href="https://dadosabertos.aneel.gov.br/dataset/indicadores-coletivos-de-continuidade-dec-e-fec" target="_blank" rel="noopener">Indicadores Coletivos de Continuidade</a>, da ANEEL, disponibilizados sob a licença <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>.</p>
 
 </main>
 {#- A sanfona tecnica abre sozinha na impressao. Motivo: nos testes 13 e
