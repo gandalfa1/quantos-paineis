@@ -1245,7 +1245,7 @@
         <p class="alt"><strong>E se a regra de 2029 pesar mais?</strong> No pior caso, a economia em 25 anos cairia para cerca de <strong>R$ {{ centenas(lpp.economia) }}</strong>{% if lpp.payback_meses > 300 %}, menos do que os gastos, e o sistema não se pagaria{% elif not pior_muda %}; o tempo de retorno não muda, porque o sistema se paga antes de 2029{% endif %}.</p>
         <details class="nota-mais">
             <summary>Entenda a mudança de 2029</summary>
-            <p class="grafico-nota">Até 2028 a lei já fixa a taxa pelo uso da rede: 60%, 75% e 90% de uma parte da tarifa. Para 2029, a ANEEL ainda vai criar a regra, que pode cobrar mais. A conta principal usa essa parte inteira (100%); o pior caso, a cobrança máxima que a lei permite{% if resultado.cobranca_maxima_estimada %} (estimada: a ANEEL ainda não publicou esse valor para a sua distribuidora){% endif %}. O real deve ficar entre as duas.</p>
+            <p class="grafico-nota">Até 2028, a lei fixa a taxa: 60% em 2026, 75% em 2027 e 90% em 2028. A regra de 2029 ainda não saiu. A conta principal supõe 100% da taxa; o pior caso supõe o máximo que a lei permite{% if resultado.cobranca_maxima_estimada %} (estimado: a ANEEL ainda não publicou esse valor para a sua distribuidora){% endif %}.</p>
         </details>
         {% endif %}
 
