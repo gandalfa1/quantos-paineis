@@ -1,0 +1,90 @@
+# FASE 4, ARTIGO B - TESTE. So existe no ramo fase4-b-teste-inmet (nunca no main).
+# Roda so quando este ramo recebe um envio. Nao grava nada no repositorio:
+# baixa um ano do INMET (2024) e a tabela do Atlas Brasileiro de Energia Solar
+# 2017 nas sedes dos municipios, e imprime no registro como os arquivos sao.
+# Os dados vao no registro em gzip+base64 entre =====INICIO_X===== e =====FIM_X=====.
+name: B teste INMET e Atlas
+on:
+  push:
+    branches: [fase4-b-teste-inmet]
+    paths: [".github/workflows/b-teste-inmet.yml"]
+permissions:
+  contents: read
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Baixar
+        run: |
+          mkdir -p /tmp/b && cd /tmp/b
+          curl -sSL --retry 3 -o inmet_2024.zip "https://portal.inmet.gov.br/uploads/dadoshistoricos/2024.zip" -w "INMET 2024: http %{http_code}, %{size_download} bytes\n" || echo "INMET falhou"
+          curl -sSL --retry 3 -o atlas_ghi.zip "https://labren.ccst.inpe.br/projetos/atlas_2017/GLOBAL_HORIZONTAL_sedes-munic_(csv).zip" -w "Atlas GHI: http %{http_code}, %{size_download} bytes\n" || echo "Atlas GHI falhou"
+          curl -sSL --retry 3 -o atlas_incl.zip "https://labren.ccst.inpe.br/projetos/atlas_2017/TILTED_LATITUDE_sedes-munic_(csv).zip" -w "Atlas inclinado: http %{http_code}, %{size_download} bytes\n" || echo "Atlas inclinado falhou"
+          curl -sSL --retry 3 -o atlas_meta.pdf "https://labren.ccst.inpe.br/projetos/atlas_2017/atlas_solar_2017_metadados.pdf" -w "Atlas metadados: http %{http_code}, %{size_download} bytes\n" || echo "Atlas metadados falhou"
+          ls -la
+          file *
+      - name: Olhar
+        run: |
+          cd /tmp/b
+          python3 - <<'PY'
+          import zipfile, io, gzip, base64, os, collections
+          def solta(tag, dados):
+              b = base64.b64encode(gzip.compress(dados)).decode()
+              print(f"=====INICIO_{tag}=====")
+              for i in range(0, len(b), 76): print(b[i:i+76])
+              print(f"=====FIM_{tag}=====")
+          # INMET
+          try:
+              z = zipfile.ZipFile("inmet_2024.zip")
+              nomes = [n for n in z.namelist() if n.lower().endswith(".csv")]
+              print("INMET 2024: arquivos csv =", len(nomes))
+              for n in nomes[:5]: print("  ", n)
+              uf = collections.Counter(n.split("_")[2] if n.count("_") > 3 else "?" for n in nomes)
+              print("por UF:", dict(uf))
+              ex = z.read(nomes[0]).decode("latin-1").splitlines()
+              print("--- primeiras 12 linhas de", nomes[0])
+              for l in ex[:12]: print(l)
+              print("--- ultima linha:", ex[-1])
+              print("linhas de dados:", len(ex) - 9)
+              # quanto falta (-9999 ou vazio) na coluna de radiacao e temperatura, por arquivo
+              res = ["arquivo;linhas;rad_falta;rad_zero_ou_neg;temp_falta"]
+              for n in nomes:
+                  t = z.read(n).decode("latin-1").splitlines()
+                  cab = t[8].split(";")
+                  ir = next((i for i, c in enumerate(cab) if "RADIACAO" in c.upper()), None)
+                  it = next((i for i, c in enumerate(cab) if "TEMPERATURA DO AR" in c.upper()), None)
+                  lin = t[9:]
+                  rf = rz = tf = 0
+                  for l in lin:
+                      c = l.split(";")
+                      r = c[ir].strip() if ir is not None and ir < len(c) else ""
+                      if r in ("", "-9999"): rf += 1
+                      else:
+                          try:
+                              if float(r.replace(",", ".")) <= 0: rz += 1
+                          except ValueError: rf += 1
+                      tt = c[it].strip() if it is not None and it < len(c) else ""
+                      if tt in ("", "-9999"): tf += 1
+                  res.append(f"{os.path.basename(n)};{len(lin)};{rf};{rz};{tf}")
+              solta("INMET_2024_FALTAS", "\n".join(res).encode())
+              solta("INMET_2024_EXEMPLO", "\n".join(ex).encode("utf-8"))
+          except Exception as e:
+              print("INMET: erro", repr(e))
+          # Atlas
+          for arq, tag in (("atlas_ghi.zip", "ATLAS_GHI"), ("atlas_incl.zip", "ATLAS_INCL")):
+              try:
+                  z = zipfile.ZipFile(arq)
+                  print(arq, "conteudo:", z.namelist())
+                  for n in z.namelist():
+                      d = z.read(n)
+                      if n.lower().endswith(".csv"):
+                          t = d.decode("utf-8", "replace").splitlines()
+                          print("---", n, "linhas:", len(t))
+                          for l in t[:5]: print(l)
+                          solta(tag, d)
+              except Exception as e:
+                  print(arq, "erro", repr(e))
+          PY
