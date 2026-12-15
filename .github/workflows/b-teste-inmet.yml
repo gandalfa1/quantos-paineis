@@ -1,9 +1,11 @@
-# FASE 4, ARTIGO B - TESTE. So existe no ramo fase4-b-teste-inmet (nunca no main).
-# Roda so quando este ramo recebe um envio. Nao grava nada no repositorio:
-# baixa um ano do INMET (2024) e imprime no registro como os arquivos sao.
-# (O Atlas 2017 ja foi baixado na 1a rodada, 15/12/2026.)
+# FASE 4, ARTIGO B - INMET. So existe no ramo fase4-b-teste-inmet (nunca no main).
+# Roda so quando este ramo recebe um envio. Nao grava nada no repositorio.
+# Baixa os arquivos anuais das estacoes automaticas do INMET (2001 a 2025, o
+# mesmo periodo da NASA) e resume cada estacao por mes, guardando as contagens
+# de horas e dias faltando para aplicar depois a regra de falhas.
+# Teste de 15/12/2026: o Atlas 2017 e o INMET 2024 ja foram baixados.
 # Os dados vao no registro em gzip+base64 entre =====INICIO_X===== e =====FIM_X=====.
-name: B teste INMET e Atlas
+name: B INMET por mes
 on:
   push:
     branches: [fase4-b-teste-inmet]
@@ -11,9 +13,14 @@ on:
 permissions:
   contents: read
 jobs:
-  testar:
+  ano:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        ano: [2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
     env:
       PYTHONUNBUFFERED: "1"
     steps:
@@ -21,77 +28,93 @@ jobs:
         run: |
           mkdir -p /tmp/b && cd /tmp/b
           UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
-          echo "IP do GitHub:"; curl -s https://ipinfo.io/json | grep -E '"(ip|city|country|org)"' || true
-          for u in https://portal.inmet.gov.br/ https://portal.inmet.gov.br/dadoshistoricos https://apitempo.inmet.gov.br/ https://bdmep.inmet.gov.br/; do
-            curl -sS -A "$UA" --http1.1 -o /dev/null -m 60 -w "$u -> http %{http_code}\n" "$u" || echo "$u -> falhou"
+          for t in 1 2 3 4 5; do
+            curl -sSL -A "$UA" --http1.1 -m 1200 -o a.zip -w "INMET ${{ matrix.ano }} (tentativa $t): http %{http_code}, %{size_download} bytes\n" "https://portal.inmet.gov.br/uploads/dadoshistoricos/${{ matrix.ano }}.zip" && unzip -tq a.zip && break
+            rm -f a.zip; sleep 30
           done
-          for t in 1 2 3; do
-            curl -sSL -A "$UA" --http1.1 -m 900 -o inmet_2024.zip -w "INMET 2024 (https, tentativa $t): http %{http_code}, %{size_download} bytes\n" "https://portal.inmet.gov.br/uploads/dadoshistoricos/2024.zip" && unzip -tq inmet_2024.zip && break
-            rm -f inmet_2024.zip; sleep 20
-          done
-          if [ ! -s inmet_2024.zip ]; then
-            curl -sSL -A "$UA" --http1.1 -m 900 -o inmet_2024.zip -w "INMET 2024 (http): http %{http_code}, %{size_download} bytes\n" "http://portal.inmet.gov.br/uploads/dadoshistoricos/2024.zip" || { echo "INMET http falhou"; rm -f inmet_2024.zip; }
-          fi
-          ls -la
-      - name: Olhar
+          test -s a.zip
+          sha256sum a.zip
+      - name: Resumir por mes
         run: |
           cd /tmp/b
-          python3 - <<'PY'
-          import zipfile, io, gzip, base64, os, collections
-          def solta(tag, dados):
-              b = base64.b64encode(gzip.compress(dados)).decode()
+          cat > agrega.py <<'PY'
+          # Agrega os arquivos horarios do INMET (estacoes automaticas) por estacao e mes.
+          # Uso: python3 inmet_agrega.py ANO.zip ANO  -> imprime META e MES no registro (gzip+base64).
+          # Dia em hora UTC (a media de 24 horas seguidas nao depende do fuso).
+          # Guarda contagens para aplicar depois qualquer regra de falhas (nada e descartado aqui).
+          import sys, zipfile, gzip, base64, math, datetime as dt, collections
+          arq, ano = sys.argv[1], int(sys.argv[2])
+          def solta(tag, linhas):
+              b = base64.b64encode(gzip.compress("\n".join(linhas).encode())).decode()
               print(f"=====INICIO_{tag}=====")
               for i in range(0, len(b), 76): print(b[i:i+76])
               print(f"=====FIM_{tag}=====")
-          # INMET
-          try:
-              z = zipfile.ZipFile("inmet_2024.zip")
-              nomes = [n for n in z.namelist() if n.lower().endswith(".csv")]
-              print("INMET 2024: arquivos csv =", len(nomes))
-              for n in nomes[:5]: print("  ", n)
-              uf = collections.Counter(n.split("_")[2] if n.count("_") > 3 else "?" for n in nomes)
-              print("por UF:", dict(uf))
-              ex = z.read(nomes[0]).decode("latin-1").splitlines()
-              print("--- primeiras 12 linhas de", nomes[0])
-              for l in ex[:12]: print(l)
-              print("--- ultima linha:", ex[-1])
-              print("linhas de dados:", len(ex) - 9)
-              # quanto falta (-9999 ou vazio) na coluna de radiacao e temperatura, por arquivo
-              res = ["arquivo;linhas;rad_falta;rad_zero_ou_neg;temp_falta"]
-              for n in nomes:
-                  t = z.read(n).decode("latin-1").splitlines()
-                  cab = t[8].split(";")
-                  ir = next((i for i, c in enumerate(cab) if "RADIACAO" in c.upper()), None)
-                  it = next((i for i, c in enumerate(cab) if "TEMPERATURA DO AR" in c.upper()), None)
-                  lin = t[9:]
-                  rf = rz = tf = 0
-                  for l in lin:
-                      c = l.split(";")
-                      r = c[ir].strip() if ir is not None and ir < len(c) else ""
-                      if r in ("", "-9999"): rf += 1
-                      else:
-                          try:
-                              if float(r.replace(",", ".")) <= 0: rz += 1
-                          except ValueError: rf += 1
-                      tt = c[it].strip() if it is not None and it < len(c) else ""
-                      if tt in ("", "-9999"): tf += 1
-                  res.append(f"{os.path.basename(n)};{len(lin)};{rf};{rz};{tf}")
-              solta("INMET_2024_FALTAS", "\n".join(res).encode())
-              solta("INMET_2024_EXEMPLO", "\n".join(ex).encode("utf-8"))
-          except Exception as e:
-              print("INMET: erro", repr(e))
-          # Atlas
-          for arq, tag in ():
+          def num(s):
+              s = s.strip().replace(",", ".")
+              if s in ("", "-9999", "-9999.0", "null"): return None
               try:
-                  z = zipfile.ZipFile(arq)
-                  print(arq, "conteudo:", z.namelist())
-                  for n in z.namelist():
-                      d = z.read(n)
-                      if n.lower().endswith(".csv"):
-                          t = d.decode("utf-8", "replace").splitlines()
-                          print("---", n, "linhas:", len(t))
-                          for l in t[:5]: print(l)
-                          solta(tag, d)
-              except Exception as e:
-                  print(arq, "erro", repr(e))
+                  v = float(s)
+              except ValueError: return None
+              return None if v <= -9990 else v
+          def elev(lat, lon, d, h):
+              # altura do sol no meio da hora UTC h-0.5 (graus)
+              n = d.timetuple().tm_yday; g = 2*math.pi/365*(n-1+(h-0.5-12)/24)
+              dec = 0.006918-0.399912*math.cos(g)+0.070257*math.sin(g)-0.006758*math.cos(2*g)+0.000907*math.sin(2*g)-0.002697*math.cos(3*g)+0.00148*math.sin(3*g)
+              eq = 229.18*(0.000075+0.001868*math.cos(g)-0.032077*math.sin(g)-0.014615*math.cos(2*g)-0.040849*math.sin(2*g))
+              ts = (h-0.5)*60+eq+4*lon; ha = math.radians(ts/4-180); la = math.radians(lat)
+              return math.degrees(math.asin(math.sin(la)*math.sin(dec)+math.cos(la)*math.cos(dec)*math.cos(ha)))
+          z = zipfile.ZipFile(arq)
+          meta = ["ano;codigo;uf;estacao;lat;lon;alt;arquivo"]
+          mes = ["ano;codigo;mes;dias;t_horas;t_dias_ok;t_max_seguidos_falta;t_media_dias_ok;t_media_horas;r_horas_sol;r_horas_sol_ok;r_dias_ok;r_max_seguidos_falta;r_media_dias_ok_kwh;r_media_horas_kwh"]
+          for nome in sorted(n for n in z.namelist() if n.lower().endswith(".csv")):
+              t = z.read(nome).decode("latin-1").splitlines()
+              k = next(i for i, l in enumerate(t[:20]) if l.upper().startswith("DATA") and "HORA" in l.upper())
+              m = {}
+              for l in t[:k]:
+                  p = l.split(";")
+                  if len(p) > 1: m[p[0].strip().rstrip(":").upper()] = p[1].strip()
+              cod = m.get("CODIGO (WMO)", "?"); uf = m.get("UF", "?")
+              est = next((v for kk, v in m.items() if kk.startswith("ESTA")), "?")
+              lat = num(m.get("LATITUDE", "")); lon = num(m.get("LONGITUDE", "")); alt = m.get("ALTITUDE", "").replace(",", ".")
+              meta.append(f"{ano};{cod};{uf};{est};{lat};{lon};{alt};{nome.split('/')[-1]}")
+              if lat is None or lon is None: continue
+              cab = [c.upper() for c in t[k].split(";")]
+              ir = next((i for i, c in enumerate(cab) if "RADIACAO" in c or "RADIAÇÃO" in c), None)
+              it = next((i for i, c in enumerate(cab) if "BULBO SECO" in c), None)
+              T = collections.defaultdict(dict); R = collections.defaultdict(dict)
+              for l in t[k+1:]:
+                  c = l.split(";")
+                  if len(c) < 3: continue
+                  try:
+                      d = dt.date(*map(int, c[0].strip().replace("-", "/").split("/")))
+                      h = int(c[1].strip().replace(" UTC", "").replace(":", "")[:2])
+                  except Exception: continue
+                  if it is not None:
+                      v = num(c[it]) if it < len(c) else None
+                      if v is not None and -15 < v < 50: T[d][h] = v
+                  if ir is not None:
+                      v = num(c[ir]) if ir < len(c) else None
+                      if v is not None: R[d][h] = max(v, 0.0)
+              for mm in range(1, 13):
+                  dias = [dt.date(ano, mm, 1) + dt.timedelta(days=i) for i in range(31) if (dt.date(ano, mm, 1) + dt.timedelta(days=i)).month == mm]
+                  th = sum(len(T[d]) for d in dias)
+                  tok = [d for d in dias if len(T[d]) == 24]
+                  rs = rok = 0; rdok = []; rsum = 0.0; rsoma_h = 0.0; rh = 0
+                  seqt = seqr = mt = mr = 0
+                  for d in dias:
+                      sol = [h for h in range(24) if elev(lat, lon, d, h) > 5]
+                      pres = [h for h in sol if h in R[d]]
+                      rs += len(sol); rok += len(pres)
+                      okr = len(sol) > 0 and len(pres) == len(sol)
+                      if okr: rdok.append(sum(R[d].values())/3600)
+                      seqr = 0 if okr else seqr+1; mr = max(mr, seqr)
+                      seqt = 0 if len(T[d]) == 24 else seqt+1; mt = max(mt, seqt)
+                  rmh = (sum(sum(R[d].get(h, 0) for h in range(24)) for d in dias)/3600/len(dias)) * (rs/rok) if rok else None
+                  tmd = sum(sum(T[d].values())/24 for d in tok)/len(tok) if tok else None
+                  tmh = sum(sum(T[d].values()) for d in dias)/th if th else None
+                  f = lambda x: "" if x is None else f"{x:.4f}"
+                  mes.append(f"{ano};{cod};{mm};{len(dias)};{th};{len(tok)};{mt};{f(tmd)};{f(tmh)};{rs};{rok};{len(rdok)};{mr};{f(sum(rdok)/len(rdok) if rdok else None)};{f(rmh)}")
+          print(ano, "estacoes:", len(meta)-1, "linhas mes:", len(mes)-1)
+          solta(f"META_{ano}", meta); solta(f"MES_{ano}", mes)
           PY
+          python3 -I agrega.py a.zip ${{ matrix.ano }}
