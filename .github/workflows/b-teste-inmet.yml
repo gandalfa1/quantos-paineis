@@ -1,7 +1,7 @@
 # FASE 4, ARTIGO B - TESTE. So existe no ramo fase4-b-teste-inmet (nunca no main).
 # Roda so quando este ramo recebe um envio. Nao grava nada no repositorio:
-# baixa um ano do INMET (2024) e a tabela do Atlas Brasileiro de Energia Solar
-# 2017 nas sedes dos municipios, e imprime no registro como os arquivos sao.
+# baixa um ano do INMET (2024) e imprime no registro como os arquivos sao.
+# (O Atlas 2017 ja foi baixado na 1a rodada, 15/12/2026.)
 # Os dados vao no registro em gzip+base64 entre =====INICIO_X===== e =====FIM_X=====.
 name: B teste INMET e Atlas
 on:
@@ -20,12 +20,19 @@ jobs:
       - name: Baixar
         run: |
           mkdir -p /tmp/b && cd /tmp/b
-          curl -sSL --retry 3 -o inmet_2024.zip "https://portal.inmet.gov.br/uploads/dadoshistoricos/2024.zip" -w "INMET 2024: http %{http_code}, %{size_download} bytes\n" || echo "INMET falhou"
-          curl -sSL --retry 3 -o atlas_ghi.zip "https://labren.ccst.inpe.br/projetos/atlas_2017/GLOBAL_HORIZONTAL_sedes-munic_(csv).zip" -w "Atlas GHI: http %{http_code}, %{size_download} bytes\n" || echo "Atlas GHI falhou"
-          curl -sSL --retry 3 -o atlas_incl.zip "https://labren.ccst.inpe.br/projetos/atlas_2017/TILTED_LATITUDE_sedes-munic_(csv).zip" -w "Atlas inclinado: http %{http_code}, %{size_download} bytes\n" || echo "Atlas inclinado falhou"
-          curl -sSL --retry 3 -o atlas_meta.pdf "https://labren.ccst.inpe.br/projetos/atlas_2017/atlas_solar_2017_metadados.pdf" -w "Atlas metadados: http %{http_code}, %{size_download} bytes\n" || echo "Atlas metadados falhou"
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+          echo "IP do GitHub:"; curl -s https://ipinfo.io/json | grep -E '"(ip|city|country|org)"' || true
+          for u in https://portal.inmet.gov.br/ https://portal.inmet.gov.br/dadoshistoricos https://apitempo.inmet.gov.br/ https://bdmep.inmet.gov.br/; do
+            curl -sS -A "$UA" --http1.1 -o /dev/null -m 60 -w "$u -> http %{http_code}\n" "$u" || echo "$u -> falhou"
+          done
+          for t in 1 2 3; do
+            curl -sSL -A "$UA" --http1.1 -m 900 -o inmet_2024.zip -w "INMET 2024 (https, tentativa $t): http %{http_code}, %{size_download} bytes\n" "https://portal.inmet.gov.br/uploads/dadoshistoricos/2024.zip" && unzip -tq inmet_2024.zip && break
+            rm -f inmet_2024.zip; sleep 20
+          done
+          if [ ! -s inmet_2024.zip ]; then
+            curl -sSL -A "$UA" --http1.1 -m 900 -o inmet_2024.zip -w "INMET 2024 (http): http %{http_code}, %{size_download} bytes\n" "http://portal.inmet.gov.br/uploads/dadoshistoricos/2024.zip" || { echo "INMET http falhou"; rm -f inmet_2024.zip; }
+          fi
           ls -la
-          file *
       - name: Olhar
         run: |
           cd /tmp/b
@@ -74,7 +81,7 @@ jobs:
           except Exception as e:
               print("INMET: erro", repr(e))
           # Atlas
-          for arq, tag in (("atlas_ghi.zip", "ATLAS_GHI"), ("atlas_incl.zip", "ATLAS_INCL")):
+          for arq, tag in ():
               try:
                   z = zipfile.ZipFile(arq)
                   print(arq, "conteudo:", z.namelist())
