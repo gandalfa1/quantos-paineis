@@ -1,14 +1,14 @@
 {
- "data_da_montagem": "2026-11-06",
+ "data_da_montagem": "2026-12-22",
  "municipios": 5571,
- "quadrados_nasa": 554,
+ "quadrados_nasa": 553,
  "nasa_power": {
   "endpoint": "https://power.larc.nasa.gov/api/temporal/climatology/point",
   "parametro": "ALLSKY_SFC_SW_DWN",
   "comunidade": "RE",
   "api": {
    "name": "POWER Climatology API",
-   "version": "v2.10.1"
+   "version": "v2.10.2"
   },
   "end": null,
   "range": "25-year Meteorological and Solar Monthly & Annual Climatologies (January 2001 - December 2025)",
@@ -20,8 +20,9 @@
  },
  "regra_da_maioria": {
   "as_3_fontes": 5481,
-  "kelvins_e_wikidata": 43,
+  "ibge_conferido": 3,
   "ibge_e_wikidata": 23,
+  "kelvins_e_wikidata": 40,
   "ibge_e_kelvins": 23,
   "sem_maioria_vale_ibge": 1
  },
@@ -40,15 +41,15 @@
   },
   "wikidata": {
    "fonte": "query.wikidata.org (P1585 + P625, sem declaracoes deprecated)",
-   "consultado_em": "2026-11-06T14:47:26Z",
-   "sha256": "3c13445874474d2d468cf236e5457333954f8c2a92e4c2f7dd878c0b9491a279",
+   "consultado_em": "2026-12-22T21:39:52Z",
+   "sha256": "6f0f5a271ead80acf84ebe3f22c2eb03a0e0e50c02c53f94ced6886577cf8d66",
    "licenca": "CC0 1.0"
   }
  },
  "conferencia_quadrados": {
   "amostra_sedes": 100,
   "perto_da_borda_no_pais": 1018,
-  "trocados_conferidos": 43,
+  "trocados_conferidos": 40,
   "diferentes": 0
  }
 }
