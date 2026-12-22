@@ -60,8 +60,8 @@ A REGRA (aprovada pela aluna em 11/11/2026):
     como sempre fez). Os dois numeros sao conservadores: o erro possivel e
     mostrar dois modelos quando bastava um.
  5. Onde a distribuidora publica a lista da rede de cada municipio (por
-    enquanto a Neoenergia Coelba, Bahia) e a lista DISCORDA da BDGD, o
-    municipio fica com "as duas".
+    enquanto a Neoenergia Coelba, Bahia) e, num municipio da area dela, a
+    lista DISCORDA da BDGD, o municipio fica com "as duas".
 
 CONFERENCIAS (qualquer uma reprova e nada e gravado): o numero de
 distribuidoras lidas e o do manifesto; nenhuma tabela vazia de forma
@@ -239,7 +239,12 @@ def main():
     if len(vazias) > 3:
         reprovar(f"distribuidoras sem nenhuma casa contada: {vazias}")
 
-    lista_coelba = ler_lista_coelba(args.coelba, muns)
+    lista_coelba_inteira = ler_lista_coelba(args.coelba, muns)
+    # A regra 6 vale so na area da propria distribuidora (Bahia). A lista traz
+    # tambem Delmiro Gouveia (AL), atendido pela Equatorial Alagoas: ali vale a BDGD.
+    lista_coelba = {c: r for c, r in lista_coelba_inteira.items() if muns[c]["uf"] == "BA"}
+    if len(lista_coelba) != 417:
+        reprovar(f"lista da Coelba com {len(lista_coelba)} municipios da Bahia (esperado 417)")
 
     linhas = []
     contagem = {"127/220": 0, "220/380": 0, "as duas": 0}

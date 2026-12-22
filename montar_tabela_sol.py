@@ -177,7 +177,14 @@ def coordenadas_wikidata(arquivo):
             for c in set(preferidas) | set(normais)}
 
 
-def escolher_quadrado(sede, kel, wd):
+# Municipios em que a kelvins e o Wikidata repetem o mesmo erro (conferidos
+# com o Atlas Brasileiro de Energia Solar e uma quarta fonte em 20/12/2026):
+# vale o IBGE, mesmo contra a maioria.
+VALE_O_IBGE = {"1200013": "Acrelandia/AC", "2110005": "Santa Luzia/MA",
+               "5107875": "Sapezal/MT"}
+
+
+def escolher_quadrado(sede, kel, wd, codigo=None):
     """Regra da maioria. sede: ponto do IBGE; kel: ponto da kelvins ou None;
     wd: lista de pontos do Wikidata (pode ser vazia). Devolve (quadrado,
     rotulo, ponto que decidiu)."""
@@ -185,6 +192,8 @@ def escolher_quadrado(sede, kel, wd):
     qk = quadrado(*kel) if kel else None
     qws = {quadrado(*p) for p in wd}
     qw = qws.pop() if len(qws) == 1 else None    # Wikidata ambiguo nao vota
+    if codigo in VALE_O_IBGE:
+        return qi, "ibge_conferido", sede
     if qk == qi and qw == qi:
         return qi, "as_3_fontes", sede
     if qk is not None and qk == qw:
@@ -251,7 +260,7 @@ def principal(arquivo_gpkg, arquivo_kelvins, arquivo_wikidata, pasta_saida):
     if sum(c in wd for c in codigos) < 0.99 * len(codigos):
         raise SystemExit("REPROVADO: o Wikidata veio com menos de 99% dos municipios")
 
-    escolha = {c: escolher_quadrado(sedes[c], kel.get(c), wd.get(c, []))
+    escolha = {c: escolher_quadrado(sedes[c], kel.get(c), wd.get(c, []), c)
                for c in codigos}
     rotulos = {}
     for c, (_, rot, _) in escolha.items():
@@ -283,6 +292,8 @@ def principal(arquivo_gpkg, arquivo_kelvins, arquivo_wikidata, pasta_saida):
             votos.append(qws.pop())
         mais = max(set(votos), key=votos.count)
         esperado = mais if votos.count(mais) >= 2 else votos[0]
+        if c in VALE_O_IBGE:
+            esperado = votos[0]
         if escolha[c][0] != esperado:
             raise SystemExit(f"REPROVADO: regra da maioria inconsistente em {c}")
 
